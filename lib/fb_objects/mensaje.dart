@@ -37,6 +37,10 @@ class Mensaje {
   /// Lista de UIDs de los usuarios que han leído el mensaje (para soporte grupal)
   List<String> leidoPor = <String>[];
 
+  /// Indica si el mensaje pertenece al chat grupal de una mesa/partida
+  bool get esDePartida =>
+      conversacionId != null && conversacionId!.trim().isNotEmpty;
+
   /// Constructor para inicializar un mensaje nuevo en memoria antes de enviarlo.
   Mensaje.initCampos(
     this.uid,

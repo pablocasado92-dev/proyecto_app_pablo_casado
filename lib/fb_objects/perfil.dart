@@ -214,6 +214,9 @@ class Perfil {
 
         for (var docSnapshot in event.docs) {
           final Mensaje msg = docSnapshot.data();
+          // Excluir mensajes grupales de partidas de la bandeja privada 1 a 1
+          if (msg.esDePartida) continue;
+
           final String dest = (msg.destinatarioUID ?? "").trim().toLowerCase();
           final String rem = (msg.remitenteUID ?? "").trim().toLowerCase();
 

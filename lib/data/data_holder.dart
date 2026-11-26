@@ -12,6 +12,7 @@ import '../admins/scryfall_admin.dart';
 import '../admins/storage_admin.dart';
 import '../fb_objects/conversacion.dart';
 import '../fb_objects/mensaje.dart';
+import '../fb_objects/partida.dart';
 import '../fb_objects/perfil.dart';
 
 export '../admins/location_admin.dart';
@@ -20,6 +21,7 @@ export '../admins/scryfall_admin.dart';
 export '../fb_objects/carta_scryfall.dart';
 export '../fb_objects/conversacion.dart';
 export '../fb_objects/mensaje.dart';
+export '../fb_objects/partida.dart';
 export '../fb_objects/perfil.dart';
 
 /// ============================================================================
@@ -77,8 +79,11 @@ class DataHolder {
   /// Mensaje actualmente seleccionado
   Mensaje? mensajeSeleccionado;
 
-  /// Contacto (UID o Email) con el que se está chateando en ChatScreen
+  /// Contacto (UID o Email) con el que se está chateando en privado en ChatScreen
   String? contactoChatSeleccionado;
+
+  /// Partida activa cuyo chat grupal de mesa se está visualizando
+  Partida? partidaChatSeleccionada;
 
   /// Variables de compatibilidad
   String userEmail = '';
@@ -225,6 +230,7 @@ class DataHolder {
             .toLowerCase();
 
     for (Mensaje m in perfilUsuario.mensajes) {
+      if (m.esDePartida) continue;
       final String rem = (m.remitenteUID ?? "").trim().toLowerCase();
 
       String rawContactoKey = "";
@@ -319,6 +325,7 @@ class DataHolder {
             .toLowerCase();
 
     for (Mensaje m in perfilUsuario.mensajes) {
+      if (m.esDePartida) continue;
       if (!m.leido) {
         final String dest = (m.destinatarioUID ?? "").trim().toLowerCase();
         if ((myUidClean.isNotEmpty && dest == myUidClean) ||
@@ -433,6 +440,7 @@ class DataHolder {
     _perfilUsuario = null;
     mensajeSeleccionado = null;
     contactoChatSeleccionado = null;
+    partidaChatSeleccionada = null;
     sMessagesBadgeText = "";
     blNotificacionesBadge = true;
     iBotBarIndex = 0;

@@ -3,7 +3,6 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../data/data_holder.dart';
-import '../fb_objects/partida.dart';
 import '../ins_lib/bot_bars/ins_bot_bar_style1.dart';
 import '../ins_lib/theme/app_theme.dart';
 
@@ -471,7 +470,43 @@ class _MapaViewState extends State<MapaView> {
                       child: FilledButton.icon(
                         onPressed: () {
                           Navigator.pop(ctx);
+                          DataHolder.instance.partidaChatSeleccionada = partida;
+                          Navigator.pushNamed(
+                            context,
+                            '/chat_partida',
+                            arguments: partida,
+                          );
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColores.oscuro,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                        ),
+                        icon: const Icon(Icons.forum_rounded, size: 17),
+                        label: const Text(
+                          'Chat mesa',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          final miUid = DataHolder.instance.perfilUsuario.uid;
+                          if (partida.creadorUID == miUid) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Tú eres el organizador de esta mesa.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
                           if (partida.creadorUID.isNotEmpty) {
+                            DataHolder.instance.contactoChatSeleccionado =
+                                partida.creadorUID;
                             Navigator.pushNamed(
                               context,
                               '/chat',
@@ -479,18 +514,21 @@ class _MapaViewState extends State<MapaView> {
                             );
                           }
                         },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColores.oscuro,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColores.divisor),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
                         ),
                         icon: const Icon(
                           Icons.chat_bubble_outline_rounded,
-                          size: 18,
+                          size: 16,
                         ),
-                        label: const Text('Organizador'),
+                        label: const Text(
+                          'Organizador',
+                          style: TextStyle(fontSize: 12),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () async {
@@ -529,7 +567,7 @@ class _MapaViewState extends State<MapaView> {
                         },
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: AppColores.principal),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
                         ),
                         icon: Icon(
                           partida.jugadoresUIDs.contains(
@@ -537,7 +575,7 @@ class _MapaViewState extends State<MapaView> {
                               )
                               ? Icons.exit_to_app_rounded
                               : Icons.group_add_rounded,
-                          size: 18,
+                          size: 17,
                         ),
                         label: Text(
                           partida.jugadoresUIDs.contains(
@@ -545,6 +583,7 @@ class _MapaViewState extends State<MapaView> {
                               )
                               ? 'Salir'
                               : (partida.estaLlena ? 'Llena' : 'Unirme'),
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ),

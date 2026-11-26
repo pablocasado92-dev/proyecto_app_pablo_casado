@@ -65,6 +65,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final perfil = DataHolder.instance.perfilUsuario;
 
     for (Mensaje m in perfil.mensajes) {
+      if (m.esDePartida) continue;
       final String rem = (m.remitenteUID ?? "").toLowerCase();
       final bool remEsContacto =
           rem == contactClean ||
@@ -299,6 +300,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final List<Mensaje> filtrados = [];
 
     for (Mensaje m in perfil.mensajes) {
+      if (m.esDePartida) continue;
       final dest = (m.destinatarioUID ?? "").toLowerCase();
       final rem = (m.remitenteUID ?? "").toLowerCase();
 
@@ -424,7 +426,40 @@ class _ChatScreenState extends State<ChatScreen> {
         title: FutureBuilder<String>(
           future: DataHolder.instance.getNombreByUid(contacto),
           builder: (context, snapshot) {
-            return Text(snapshot.data ?? (contacto ?? "Chat"));
+            final nombre = snapshot.data ?? (contacto ?? "Chat");
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  nombre,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      size: 11,
+                      color: AppColores.textoSecundario,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'Chat privado 1 a 1',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.normal,
+                        color: AppColores.textoSecundario,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
           },
         ),
       ),

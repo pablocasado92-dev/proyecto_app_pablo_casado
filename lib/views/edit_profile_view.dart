@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../data/data_holder.dart';
-import '../fb_objects/partida.dart';
 import '../ins_lib/bot_bars/ins_bot_bar_style1.dart';
 import '../ins_lib/theme/app_theme.dart';
 
@@ -1164,18 +1163,58 @@ class _EditProfileViewState extends State<EditProfileView> {
                     label: const Text('Unirme'),
                   ),
 
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
 
-                // Botón: Chatear con el Organizador
+                // Botón: Chat grupal de la Mesa
+                OutlinedButton.icon(
+                  onPressed: () {
+                    DataHolder.instance.partidaChatSeleccionada = partida;
+                    Navigator.pushNamed(
+                      context,
+                      '/chat_partida',
+                      arguments: partida,
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColores.principal,
+                    backgroundColor: AppColores.suave,
+                    side: const BorderSide(color: AppColores.principal),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                  ),
+                  icon: const Icon(Icons.forum_rounded, size: 16),
+                  label: const Text(
+                    'Chat mesa',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+
+                const SizedBox(width: 6),
+
+                // Botón: Chat privado 1 a 1 con el Organizador
                 IconButton.outlined(
                   onPressed: () {
+                    if (yoSoyCreador) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Tú organizas esta mesa. Usa "Chat mesa" para hablar con el grupo.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
                     final String destino = partida.creadorUID;
                     if (destino.isNotEmpty) {
+                      DataHolder.instance.contactoChatSeleccionado = destino;
                       Navigator.pushNamed(context, '/chat', arguments: destino);
                     }
                   },
                   icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                  tooltip: 'Chatear con organizador (${partida.creadorNombre})',
+                  tooltip:
+                      'Chat privado con organizador (${partida.creadorNombre})',
                   style: IconButton.styleFrom(
                     side: const BorderSide(color: AppColores.divisor),
                   ),

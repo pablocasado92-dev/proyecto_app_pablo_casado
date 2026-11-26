@@ -8,6 +8,7 @@ import 'data/data_holder.dart';
 import 'firebase_options.dart'; // Opciones de configuración generadas por FlutterFire CLI
 import 'ins_lib/theme/app_theme.dart';
 import 'views/catalogo_scryfall_view.dart';
+import 'views/chat_partida_view.dart';
 import 'views/chat_screen.dart';
 import 'views/conversaciones_view.dart';
 import 'views/detalle_mazo_scryfall_view.dart';
@@ -101,6 +102,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/conversaciones': (context) => const ConversacionesView(),
         '/messages': (context) => const ConversacionesView(),
         '/chat': (context) => const ChatScreen(),
+        '/chat_partida': (context) => const ChatPartidaView(),
         '/mazos': (context) => const MazosView(),
         '/catalogo_scryfall': (context) => const CatalogoScryfallView(),
         '/mazo_scryfall': (context) => const DetalleMazoScryfallView(),
