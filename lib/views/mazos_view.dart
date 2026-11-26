@@ -5,6 +5,8 @@
 // de MTG clasificadas por formatos reglamentarios (Commander, Modern, etc.).
 // Compatible con listas de cartas en texto plano (Moxfield / MTGGoldfish).
 // =====================================================================
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -89,6 +91,9 @@ class _MazosViewState extends State<MazosView> {
         _misMazos = mazos;
         _cargando = false;
       });
+
+      // Bloque 4: Precarga en segundo plano (baja prioridad) de las barajas del usuario
+      unawaited(DataHolder.instance.scryfallAdmin.precargarMazosEnFondo(mazos));
     } catch (e) {
       debugPrint("Error al cargar mazos: $e");
       if (!mounted) return;

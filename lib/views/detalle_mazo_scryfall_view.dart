@@ -90,6 +90,7 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
       entradas: entradas,
       kSimultaneas: _kSimultaneas,
       usarCache: usarCache,
+      prioridad: PrioridadPeticionScryfall.usuario,
       provocarFalloPrueba: _provocarFalloPrueba,
       tokenCancelacion: token,
       onProgreso: (listaActualizada, ms) {
@@ -122,6 +123,110 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
       }
     }
     return suma;
+  }
+
+  void _mostrarColaPrioridadModal() {
+    final admin = DataHolder.instance.scryfallAdmin;
+    final historial = admin.historialDespachos.reversed.toList();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColores.tarjeta,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.65,
+          maxChildSize: 0.9,
+          minChildSize: 0.4,
+          builder: (_, scrollCtrl) {
+            return Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.low_priority_rounded,
+                        color: AppColores.principal,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Cola con Prioridad (Usuario vs Fondo)',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColores.texto,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${historial.length} despachos',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColores.dorado,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'En espera — Usuario: ${admin.pendientesColaUsuario} · Fondo: ${admin.pendientesColaFondo} (anti-inanición cada ${admin.maxTurnosUsuarioSinFondo} turnos)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColores.textoSecundario,
+                    ),
+                  ),
+                  const Divider(height: 20),
+                  Expanded(
+                    child: historial.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'Aún no se han registrado despachos HTTP en la cola.',
+                              style: TextStyle(
+                                color: AppColores.textoSecundario,
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            controller: scrollCtrl,
+                            itemCount: historial.length,
+                            itemBuilder: (_, idx) {
+                              final item = historial[idx];
+                              final esUsuario =
+                                  item.prioridad ==
+                                  PrioridadPeticionScryfall.usuario;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Text(
+                                  item.formatearLinea(),
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11,
+                                    color: item.promovidaContraInanicion
+                                        ? AppColores.dorado
+                                        : (esUsuario
+                                              ? AppColores.texto
+                                              : AppColores.textoSecundario),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _mostrarDetalleAmpliado(RegistroPeticionCarta reg) {
@@ -323,6 +428,11 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
       appBar: AppBar(
         title: Text(mazo.titulo),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.low_priority_rounded),
+            tooltip: 'Ver cola de prioridad (IDs y marcas temporales)',
+            onPressed: _mostrarColaPrioridadModal,
+          ),
           IconButton(
             icon: const Icon(Icons.layers_clear_rounded),
             tooltip: 'Vaciar caché Scryfall y recargar desde red',

@@ -76,7 +76,11 @@ class _MiniaturaCartaScryfallState extends State<MiniaturaCartaScryfall> {
 
     try {
       final admin = DataHolder.instance.scryfallAdmin;
-      final carta = await admin.buscarCartaPorNombre(nombre, usarCache: true);
+      final carta = await admin.buscarCartaPorNombre(
+        nombre,
+        usarCache: true,
+        prioridad: PrioridadPeticionScryfall.fondo,
+      );
       if (!mounted || _claveActual != nombre.toLowerCase() || carta == null) {
         return;
       }
@@ -84,7 +88,11 @@ class _MiniaturaCartaScryfallState extends State<MiniaturaCartaScryfall> {
       final url = carta.imagenSmallUrl ?? carta.imagenNormalUrl;
       if (url == null || url.isEmpty) return;
 
-      final bytes = await admin.descargarBytesImagen(url, usarCache: true);
+      final bytes = await admin.descargarBytesImagen(
+        url,
+        usarCache: true,
+        prioridad: PrioridadPeticionScryfall.fondo,
+      );
       if (!mounted || _claveActual != nombre.toLowerCase()) return;
 
       setState(() {
