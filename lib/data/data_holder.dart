@@ -8,6 +8,7 @@ import '../admins/device_admin.dart';
 import '../admins/firebase_admin.dart';
 import '../admins/location_admin.dart';
 import '../admins/queries_admin.dart';
+import '../admins/scryfall_admin.dart';
 import '../admins/storage_admin.dart';
 import '../fb_objects/conversacion.dart';
 import '../fb_objects/mensaje.dart';
@@ -15,6 +16,8 @@ import '../fb_objects/perfil.dart';
 
 export '../admins/location_admin.dart';
 export '../admins/queries_admin.dart';
+export '../admins/scryfall_admin.dart';
+export '../fb_objects/carta_scryfall.dart';
 export '../fb_objects/conversacion.dart';
 export '../fb_objects/mensaje.dart';
 export '../fb_objects/perfil.dart';
@@ -38,6 +41,9 @@ class DataHolder {
 
   QueriesAdmin? _queriesAdmin;
   QueriesAdmin get queriesAdmin => _queriesAdmin ??= QueriesAdmin();
+
+  ScryfallAdmin? _scryfallAdmin;
+  ScryfallAdmin get scryfallAdmin => _scryfallAdmin ??= ScryfallAdmin();
 
   DeviceAdmin? deviceAdmin;
 
