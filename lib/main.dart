@@ -10,6 +10,7 @@ import 'ins_lib/theme/app_theme.dart';
 import 'views/catalogo_scryfall_view.dart';
 import 'views/chat_screen.dart';
 import 'views/conversaciones_view.dart';
+import 'views/detalle_mazo_scryfall_view.dart';
 import 'views/edit_profile_view.dart';
 import 'views/home_view.dart';
 import 'views/login_screen.dart';
@@ -102,6 +103,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/chat': (context) => const ChatScreen(),
         '/mazos': (context) => const MazosView(),
         '/catalogo_scryfall': (context) => const CatalogoScryfallView(),
+        '/mazo_scryfall': (context) => const DetalleMazoScryfallView(),
       },
     );
   }

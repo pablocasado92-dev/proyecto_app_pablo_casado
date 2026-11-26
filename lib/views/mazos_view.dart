@@ -371,7 +371,45 @@ class _MazosViewState extends State<MazosView> {
                         const SizedBox(height: 12),
                       ],
 
-                      // Lista de cartas (Moxfield / Texto plano)
+                      // Lista de cartas (Moxfield / Texto plano) + botón de lista de ejemplo
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () {
+                            setModalState(() {
+                              if (tituloController.text.trim().isEmpty) {
+                                tituloController.text = 'Atraxa Superfriends';
+                              }
+                              formatoSeleccionado = 'Commander';
+                              comandanteController.text =
+                                  "Atraxa, Praetors' Voice";
+                              coloresSeleccionados = ['W', 'U', 'B', 'G'];
+                              listaController.text = '''1 Sol Ring
+1 Arcane Signet
+1 Command Tower
+1 Exotic Orchard
+1 Swords to Plowshares
+1 Path to Exile
+1 Counterspell
+1 Dovin's Veto
+1 Anguished Unmaking
+1 Assassin's Trophy
+1 Cultivate
+1 Kodama's Reach
+1 Farseek
+1 Birds of Paradise
+1 Eternal Witness
+1 Evolution Sage
+1 Flux Channeler
+1 Tekuthal, Inquiry Dominus
+1 Teferi, Time Raveler
+1 Narset, Parter of Veils''';
+                            });
+                          },
+                          icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+                          label: const Text('Rellenar lista de ejemplo'),
+                        ),
+                      ),
                       TextFormField(
                         controller: listaController,
                         maxLines: 6,
@@ -697,113 +735,146 @@ class _MazosViewState extends State<MazosView> {
                       borderRadius: BorderRadius.circular(12),
                       side: const BorderSide(color: AppColores.divisor),
                     ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      leading: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColores.suave,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.style_rounded,
-                          color: AppColores.oscuro,
-                        ),
-                      ),
-                      title: Text(
-                        mazo.titulo,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColores.oscuro,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  mazo.formato,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${mazo.numCartas} cartas',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColores.textoSecundario,
-                                ),
-                              ),
-                              if (mazo.colores.isNotEmpty)
-                                WubrgBadgeBar(
-                                  colores: mazo.colores,
-                                  tamano: 16.0,
-                                ),
-                            ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ListTile(
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            '/mazo_scryfall',
+                            arguments: mazo,
                           ),
-                          if (mazo.comandante != null &&
-                              mazo.comandante!.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              'Comandante: ${mazo.comandante}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontStyle: FontStyle.italic,
-                                color: AppColores.texto,
-                              ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          leading: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppColores.suave,
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                          ],
-                        ],
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(
-                              Icons.edit_outlined,
+                            child: const Icon(
+                              Icons.style_rounded,
                               color: AppColores.oscuro,
                             ),
-                            tooltip: 'Editar',
-                            constraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 44,
-                            ),
-                            onPressed: () =>
-                                _mostrarModalEditorMazo(mazoExistente: mazo),
                           ),
-                          IconButton(
+                          title: Text(
+                            mazo.titulo,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColores.oscuro,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      mazo.formato,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${mazo.numCartas} cartas',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColores.textoSecundario,
+                                    ),
+                                  ),
+                                  if (mazo.colores.isNotEmpty)
+                                    WubrgBadgeBar(
+                                      colores: mazo.colores,
+                                      tamano: 16.0,
+                                    ),
+                                ],
+                              ),
+                              if (mazo.comandante != null &&
+                                  mazo.comandante!.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Comandante: ${mazo.comandante}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontStyle: FontStyle.italic,
+                                    color: AppColores.texto,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  color: AppColores.oscuro,
+                                ),
+                                tooltip: 'Editar',
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
+                                onPressed: () => _mostrarModalEditorMazo(
+                                  mazoExistente: mazo,
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: Colors.redAccent,
+                                ),
+                                tooltip: 'Eliminar',
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
+                                onPressed: () => _confirmarEliminarMazo(mazo),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: OutlinedButton.icon(
+                            onPressed: () => Navigator.pushNamed(
+                              context,
+                              '/mazo_scryfall',
+                              arguments: mazo,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColores.principal,
+                              side: const BorderSide(
+                                color: AppColores.principal,
+                              ),
+                              backgroundColor: AppColores.suave,
+                            ),
                             icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: Colors.redAccent,
+                              Icons.burst_mode_rounded,
+                              size: 18,
                             ),
-                            tooltip: 'Eliminar',
-                            constraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 44,
-                            ),
-                            onPressed: () => _confirmarEliminarMazo(mazo),
+                            label: const Text('Ver mazo con Scryfall (imágenes)'),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   );
                 },
