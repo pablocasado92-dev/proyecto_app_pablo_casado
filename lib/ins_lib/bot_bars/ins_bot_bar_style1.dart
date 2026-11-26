@@ -9,7 +9,7 @@ import '../../data/data_holder.dart';
 ///   0 Principal -> "/home"
 ///   1 Perfiles  -> "/edit_profile"
 ///   2 Mapa      -> "/mapa"
-///   3 Mensajes  -> "/conversaciones"
+///   3 Contactos -> "/conversaciones"
 /// =====================================================================
 class InsBotBarStyle1 extends StatefulWidget {
   final bool blBadge1;
@@ -86,15 +86,15 @@ class _InsBotBarStyle1State extends State<InsBotBarStyle1> {
             isLabelVisible: hayMensajesSinLeer,
             backgroundColor: Colors.red,
             smallSize: 10,
-            child: const Icon(Icons.chat_bubble_rounded),
+            child: const Icon(Icons.people_alt_rounded),
           ),
           icon: Badge(
             isLabelVisible: hayMensajesSinLeer,
             backgroundColor: Colors.red,
             smallSize: 10,
-            child: const Icon(Icons.chat_bubble_outline_rounded),
+            child: const Icon(Icons.people_outline_rounded),
           ),
-          label: 'Mensajes',
+          label: 'Contactos',
         ),
       ],
     );

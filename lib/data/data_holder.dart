@@ -82,6 +82,9 @@ class DataHolder {
   /// Contacto (UID o Email) con el que se está chateando en privado en ChatScreen
   String? contactoChatSeleccionado;
 
+  /// Perfil de contacto seleccionado para inspeccionar su ficha y biblioteca
+  Perfil? perfilContactoSeleccionado;
+
   /// Partida activa cuyo chat grupal de mesa se está visualizando
   Partida? partidaChatSeleccionada;
 
@@ -440,6 +443,7 @@ class DataHolder {
     _perfilUsuario = null;
     mensajeSeleccionado = null;
     contactoChatSeleccionado = null;
+    perfilContactoSeleccionado = null;
     partidaChatSeleccionada = null;
     sMessagesBadgeText = "";
     blNotificacionesBadge = true;

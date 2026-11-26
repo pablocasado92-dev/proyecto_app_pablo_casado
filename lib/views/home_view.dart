@@ -1310,10 +1310,10 @@ class _HomeViewState extends State<HomeView> {
                         ),
                       ),
                       icon: const Icon(
-                        Icons.chat_bubble_outline_rounded,
+                        Icons.people_outline_rounded,
                         size: 18,
                       ),
-                      label: const Text('Chats'),
+                      label: const Text('Contactos'),
                     ),
                   ),
                 ],

@@ -18,6 +18,7 @@ import 'views/login_screen.dart';
 import 'views/mapa_view.dart';
 import 'views/mazos_view.dart';
 import 'views/onboarding_screen.dart';
+import 'views/perfil_contacto_view.dart';
 import 'views/register_screen.dart';
 // Importación de vistas
 import 'views/splash_screen.dart';
@@ -100,7 +101,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/perfiles': (context) => const EditProfileView(),
         '/mapa': (context) => const MapaView(),
         '/conversaciones': (context) => const ConversacionesView(),
+        '/contactos': (context) => const ConversacionesView(),
         '/messages': (context) => const ConversacionesView(),
+        '/perfil_contacto': (context) => const PerfilContactoView(),
         '/chat': (context) => const ChatScreen(),
         '/chat_partida': (context) => const ChatPartidaView(),
         '/mazos': (context) => const MazosView(),
