@@ -202,12 +202,12 @@ class QueriesAdmin {
     }
   }
 
-  /// Crea o actualiza una partida en Firestore
+  /// Crea o actualiza una partida en Firestore (autogenera ID si viene vacío)
   Future<void> guardarPartida(Partida partida) async {
-    await db
-        .collection("Partidas")
-        .doc(partida.id)
-        .set(partida.toFirestore(), SetOptions(merge: true));
+    final docRef = partida.id.trim().isEmpty
+        ? _partidasRef.doc()
+        : _partidasRef.doc(partida.id);
+    await docRef.set(partida, SetOptions(merge: true));
   }
 
   /// Elimina una partida de Firestore
