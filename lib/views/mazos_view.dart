@@ -586,6 +586,12 @@ class _MazosViewState extends State<MazosView> {
         title: const Text('Biblioteca de Mazos MTG'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.travel_explore_rounded),
+            tooltip: 'Catálogo Scryfall',
+            onPressed: () =>
+                Navigator.pushNamed(context, '/catalogo_scryfall'),
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Recargar barajas',
             onPressed: _cargarMazos,
