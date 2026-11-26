@@ -32,6 +32,8 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
   bool _cargandoPool = false;
   int _tiempoTranscurridoMs = 0;
   int _reintentosTotales = 0;
+  int _httpRealizadas = 0;
+  int _evitadasDeduplicadas = 0;
 
   List<RegistroPeticionCarta> _registros = <RegistroPeticionCarta>[];
   TokenCancelacionScryfall? _tokenActivo;
@@ -57,7 +59,7 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
     super.dispose();
   }
 
-  Future<void> _iniciarCargaMazo() async {
+  Future<void> _iniciarCargaMazo({bool usarCache = true}) async {
     final mazo = _mazo;
     if (mazo == null) return;
 
@@ -74,6 +76,8 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
       _cargandoPool = entradas.isNotEmpty;
       _tiempoTranscurridoMs = 0;
       _reintentosTotales = 0;
+      _httpRealizadas = 0;
+      _evitadasDeduplicadas = 0;
       _registros = List<RegistroPeticionCarta>.generate(
         entradas.length,
         (i) => RegistroPeticionCarta(indice: i, entrada: entradas[i]),
@@ -85,6 +89,7 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
     final resultado = await DataHolder.instance.scryfallAdmin.cargarMazoConPool(
       entradas: entradas,
       kSimultaneas: _kSimultaneas,
+      usarCache: usarCache,
       provocarFalloPrueba: _provocarFalloPrueba,
       tokenCancelacion: token,
       onProgreso: (listaActualizada, ms) {
@@ -101,6 +106,8 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
       _registros = resultado.registros;
       _tiempoTranscurridoMs = resultado.tiempoTotalMs.round();
       _reintentosTotales = resultado.reintentosRealizados;
+      _httpRealizadas = resultado.peticionesHttpRealizadas;
+      _evitadasDeduplicadas = resultado.peticionesEvitadas;
       _cargandoPool = false;
     });
   }
@@ -317,9 +324,21 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
         title: Text(mazo.titulo),
         actions: [
           IconButton(
+            icon: const Icon(Icons.layers_clear_rounded),
+            tooltip: 'Vaciar caché Scryfall y recargar desde red',
+            onPressed: _cargandoPool
+                ? null
+                : () {
+                    DataHolder.instance.scryfallAdmin.limpiarCaches();
+                    _iniciarCargaMazo(usarCache: false);
+                  },
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Volver a cargar cartas con el pool',
-            onPressed: _cargandoPool ? null : _iniciarCargaMazo,
+            tooltip: 'Recargar (con deduplicación y caché)',
+            onPressed: _cargandoPool
+                ? null
+                : () => _iniciarCargaMazo(usarCache: true),
           ),
         ],
       ),
@@ -410,6 +429,14 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
                         texto: 'Tiempo: $_tiempoTranscurridoMs ms',
                         color: AppColores.principal,
                       ),
+                      if (!_cargandoPool)
+                        _ChipEstadoPool(
+                          texto:
+                              'HTTP: $_httpRealizadas · Evitadas: $_evitadasDeduplicadas',
+                          color: _evitadasDeduplicadas > 0
+                              ? MtgColores.verde
+                              : AppColores.textoSecundario,
+                        ),
                       if (_reintentosTotales > 0)
                         _ChipEstadoPool(
                           texto: 'Reintentos backoff: $_reintentosTotales',
@@ -446,7 +473,7 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
                                   : (sel) {
                                       if (sel) {
                                         setState(() => _kSimultaneas = valorK);
-                                        _iniciarCargaMazo();
+                                        _iniciarCargaMazo(usarCache: false);
                                       }
                                     },
                             ),
@@ -465,7 +492,7 @@ class _DetalleMazoScryfallViewState extends State<DetalleMazoScryfallView> {
                               ? null
                               : (val) {
                                   setState(() => _provocarFalloPrueba = val);
-                                  _iniciarCargaMazo();
+                                  _iniciarCargaMazo(usarCache: false);
                                 },
                         ),
                       ],

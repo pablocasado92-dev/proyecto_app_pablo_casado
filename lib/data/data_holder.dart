@@ -450,6 +450,7 @@ class DataHolder {
     iBotBarIndex = 0;
     _userEmailCache.clear();
     _userNameCache.clear();
+    _scryfallAdmin?.limpiarCaches();
   }
 }
 

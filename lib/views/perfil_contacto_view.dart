@@ -15,6 +15,7 @@ import '../data/data_holder.dart';
 import '../fb_objects/mazo.dart';
 import '../ins_lib/theme/app_theme.dart';
 import '../ins_lib/theme/wubrg_badge_bar.dart';
+import '../ins_lib/widgets/miniatura_carta_scryfall.dart';
 
 class PerfilContactoView extends StatefulWidget {
   final Perfil? perfilInicial;
@@ -530,14 +531,7 @@ class _PerfilContactoViewState extends State<PerfilContactoView> {
               horizontal: 16,
               vertical: 8,
             ),
-            leading: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColores.suave,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.style_rounded, color: AppColores.oscuro),
-            ),
+            leading: MiniaturaCartaScryfall(mazo: mazo),
             title: Text(
               mazo.titulo,
               style: const TextStyle(

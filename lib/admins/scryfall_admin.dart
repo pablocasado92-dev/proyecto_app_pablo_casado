@@ -6,6 +6,9 @@
 // - Bloque 2: Pool de K peticiones simultáneas, registro de estados de cada
 //   petición (en cola, en curso, terminada, fallida) y reintentos con espera
 //   creciente (exponential backoff) para cargar mazos completos con imágenes.
+// - Bloque 3: Protección de sección crítica sobre peticiones en vuelo y caché
+//   en memoria para evitar peticiones HTTP duplicadas al mismo recurso cuando
+//   múltiples componentes solicitan la misma carta o imagen simultáneamente.
 // =====================================================================
 import 'dart:async';
 import 'dart:convert';
@@ -182,6 +185,8 @@ class ResultadoPoolMazo {
   final int tiempoPoolImagenesMicros;
   final int tiempoTotalMicros;
   final int reintentosRealizados;
+  final int peticionesHttpRealizadas;
+  final int peticionesEvitadas;
 
   const ResultadoPoolMazo({
     required this.registros,
@@ -190,6 +195,8 @@ class ResultadoPoolMazo {
     required this.reintentosRealizados,
     this.tiempoMetadatosMicros = 0,
     this.tiempoPoolImagenesMicros = 0,
+    this.peticionesHttpRealizadas = 0,
+    this.peticionesEvitadas = 0,
   });
 
   double get tiempoMetadatosMs => tiempoMetadatosMicros / 1000.0;
@@ -238,6 +245,29 @@ class ScryfallAdmin {
   int _isolatesActivos = 0;
   int get isolatesActivos => _isolatesActivos;
 
+  // =========================================================================
+  // BLOQUE 3 — SECCIÓN CRÍTICA: CACHÉS Y REGISTRO DE PETICIONES EN VUELO
+  // =========================================================================
+  final Map<String, CartaScryfall> _cacheCartas = <String, CartaScryfall>{};
+  final Map<String, Future<CartaScryfall?>> _cartasEnVuelo =
+      <String, Future<CartaScryfall?>>{};
+  final Map<String, Uint8List> _cacheImagenes = <String, Uint8List>{};
+  final Map<String, Future<Uint8List>> _imagenesEnVuelo =
+      <String, Future<Uint8List>>{};
+
+  int _peticionesHttpSalientes = 0;
+  int _peticionesDeduplicadas = 0;
+
+  /// Número total de llamadas HTTP reales emitidas hacia Scryfall / CDN.
+  int get peticionesHttpSalientes => _peticionesHttpSalientes;
+
+  /// Número de peticiones evitadas gracias a la caché o a la unión con una
+  /// petición idéntica ya en vuelo (coalescing de sección crítica).
+  int get peticionesDeduplicadas => _peticionesDeduplicadas;
+
+  /// Número de peticiones activas compartidas actualmente en vuelo.
+  int get peticionesEnVuelo => _cartasEnVuelo.length + _imagenesEnVuelo.length;
+
   ScryfallAdmin({
     http.Client? client,
     this.baseUrl = defaultBaseUrl,
@@ -250,6 +280,38 @@ class ScryfallAdmin {
     'Accept': 'application/json;q=0.9,*/*;q=0.8',
     if (!kIsWeb) 'User-Agent': 'ProyectoAppPabloCasadoMTG/1.0.0',
   };
+
+  /// Limpia las cachés en memoria de metadatos e imágenes (y opcionalmente
+  /// reinicia los contadores de telemetría HTTP).
+  void limpiarCaches({bool reiniciarContadores = false}) {
+    _cacheCartas.clear();
+    _cacheImagenes.clear();
+    if (reiniciarContadores) {
+      _peticionesHttpSalientes = 0;
+      _peticionesDeduplicadas = 0;
+    }
+  }
+
+  void _guardarCartaEnCache(CartaScryfall carta, {String? aliasSolicitado}) {
+    final claveCompleta = carta.nombre.trim().toLowerCase();
+    if (claveCompleta.isNotEmpty) {
+      _cacheCartas[claveCompleta] = carta;
+      if (claveCompleta.contains(' // ')) {
+        for (final cara in claveCompleta.split(' // ')) {
+          final caraLimpia = cara.trim();
+          if (caraLimpia.isNotEmpty) {
+            _cacheCartas[caraLimpia] = carta;
+          }
+        }
+      }
+    }
+    if (aliasSolicitado != null) {
+      final aliasLimpio = aliasSolicitado.trim().toLowerCase();
+      if (aliasLimpio.isNotEmpty) {
+        _cacheCartas[aliasLimpio] = carta;
+      }
+    }
+  }
 
   /// Limpia el nombre de una línea de mazo (ej. "4 Lightning Bolt" -> "Lightning Bolt")
   static String limpiarNombreLineaMazo(String linea) {
@@ -390,6 +452,7 @@ class ScryfallAdmin {
 
     try {
       onTrazaCiclo?.call('Iniciando GET $uri (espera asíncrona con await)');
+      _peticionesHttpSalientes++;
       final response = await clientePeticion
           .get(uri, headers: cabecerasScryfall)
           .timeout(timeoutPeticion);
@@ -465,6 +528,10 @@ class ScryfallAdmin {
       );
     }
 
+    for (final carta in parseo.cartas) {
+      _guardarCartaEnCache(carta);
+    }
+
     return ResultadoCatalogoScryfall(
       cartas: parseo.cartas,
       totalCartasScryfall: parseo.totalCartasScryfall,
@@ -482,14 +549,34 @@ class ScryfallAdmin {
   // =========================================================================
 
   /// Resuelve los metadatos de hasta 75 cartas por lote usando el endpoint
-  /// oficial por lotes `POST /cards/collection` de Scryfall, evitando ráfagas
-  /// contra `/cards/named`.
+  /// oficial por lotes `POST /cards/collection` de Scryfall, reutilizando
+  /// antes cualquier carta ya resuelta en `_cacheCartas` (Bloque 3).
   Future<Map<String, CartaScryfall>> resolverColeccionCartas(
     List<EntradaCartaMazo> entradas, {
     TokenCancelacionScryfall? tokenCancelacion,
+    bool usarCache = true,
   }) async {
     final mapaPorNombre = <String, CartaScryfall>{};
     if (entradas.isEmpty) return mapaPorNombre;
+
+    final pendientes = <EntradaCartaMazo>[];
+    final clavesPendientes = <String>{};
+
+    for (final entrada in entradas) {
+      final clave = entrada.nombre.trim().toLowerCase();
+      if (clave.isEmpty) continue;
+
+      if (usarCache && _cacheCartas.containsKey(clave)) {
+        _peticionesDeduplicadas++;
+        mapaPorNombre[clave] = _cacheCartas[clave]!;
+      } else if (clavesPendientes.add(clave)) {
+        pendientes.add(entrada);
+      } else {
+        _peticionesDeduplicadas++;
+      }
+    }
+
+    if (pendientes.isEmpty) return mapaPorNombre;
 
     const int tamanoMaximoLote = 75;
     final uri = Uri.parse('$baseUrl/cards/collection');
@@ -498,7 +585,7 @@ class ScryfallAdmin {
       'Content-Type': 'application/json; charset=utf-8',
     };
 
-    for (var inicio = 0; inicio < entradas.length; inicio += tamanoMaximoLote) {
+    for (var inicio = 0; inicio < pendientes.length; inicio += tamanoMaximoLote) {
       if (tokenCancelacion?.cancelado ?? false) break;
 
       if (inicio > 0) {
@@ -506,12 +593,13 @@ class ScryfallAdmin {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
 
-      final fin = math.min(inicio + tamanoMaximoLote, entradas.length);
-      final lote = entradas.sublist(inicio, fin);
+      final fin = math.min(inicio + tamanoMaximoLote, pendientes.length);
+      final lote = pendientes.sublist(inicio, fin);
       final payload = jsonEncode({
         'identifiers': lote.map((e) => {'name': e.nombre}).toList(),
       });
 
+      _peticionesHttpSalientes++;
       final response = await _client
           .post(uri, headers: cabecerasPost, body: payload)
           .timeout(timeoutPeticion);
@@ -534,6 +622,7 @@ class ScryfallAdmin {
           : parsearCatalogoJsonPuro(cuerpoJson);
 
       for (final carta in parseo.cartas) {
+        _guardarCartaEnCache(carta);
         final claveCompleta = carta.nombre.toLowerCase();
         mapaPorNombre.putIfAbsent(claveCompleta, () => carta);
         if (claveCompleta.contains(' // ')) {
@@ -551,21 +640,58 @@ class ScryfallAdmin {
   }
 
   /// Descarga los bytes de la imagen de una carta desde el CDN de imágenes
-  /// de Scryfall (`cards.scryfall.io`), que no impone límite de ráfaga.
-  Future<Uint8List> descargarBytesImagen(String urlImagen) async {
-    final uri = Uri.parse(urlImagen);
+  /// de Scryfall (`cards.scryfall.io`) protegiendo la sección crítica con
+  /// `_imagenesEnVuelo` y `_cacheImagenes` (Bloque 3) para que múltiples
+  /// widgets concurrentes compartan una sola petición HTTP.
+  Future<Uint8List> descargarBytesImagen(
+    String urlImagen, {
+    bool usarCache = true,
+  }) {
+    final claveUrl = urlImagen.trim();
+
+    // Sección crítica síncrona antes del primer await:
+    // 1. Si ya está en caché y se permite usarla, devolver sin abrir socket.
+    if (usarCache && _cacheImagenes.containsKey(claveUrl)) {
+      _peticionesDeduplicadas++;
+      return Future<Uint8List>.value(_cacheImagenes[claveUrl]!);
+    }
+
+    // 2. Si otro componente ya disparó exactamente esta descarga y sigue en vuelo,
+    // compartir el mismo Future en vez de lanzar una segunda petición HTTP.
+    final enVueloExistente = _imagenesEnVuelo[claveUrl];
+    if (enVueloExistente != null) {
+      _peticionesDeduplicadas++;
+      return enVueloExistente;
+    }
+
+    // 3. Registrar el Future en vuelo síncronamente y limpiarlo siempre al terminar.
+    final futuro = _ejecutarDescargaImagenHttp(claveUrl);
+    _imagenesEnVuelo[claveUrl] = futuro;
+    futuro.whenComplete(() {
+      if (identical(_imagenesEnVuelo[claveUrl], futuro)) {
+        _imagenesEnVuelo.remove(claveUrl);
+      }
+    });
+    return futuro;
+  }
+
+  Future<Uint8List> _ejecutarDescargaImagenHttp(String claveUrl) async {
+    final uri = Uri.parse(claveUrl);
     final cabecerasImg = <String, String>{
       'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
       if (!kIsWeb) 'User-Agent': 'ProyectoAppPabloCasadoMTG/1.0.0',
     };
 
     try {
+      _peticionesHttpSalientes++;
       final response = await _client
           .get(uri, headers: cabecerasImg)
           .timeout(timeoutPeticion);
 
       if (response.statusCode == 200) {
-        return response.bodyBytes;
+        final bytes = response.bodyBytes;
+        _cacheImagenes[claveUrl] = bytes;
+        return bytes;
       }
 
       throw ScryfallApiException(
@@ -584,22 +710,13 @@ class ScryfallAdmin {
 
   /// Carga todas las cartas de un mazo y sus imágenes limitando la concurrencia
   /// exactamente a [kSimultaneas] trabajadores activos a la vez.
-  ///
-  /// 1. Resuelve los metadatos de la lista en bloque vía `POST /cards/collection`.
-  /// 2. Lanza un pool acotado de [kSimultaneas] workers concurrentes para
-  ///    descargar las imágenes de cada carta (y resolver con búsqueda difusa
-  ///    cualquier nombre con erratas).
-  ///
-  /// Cada petición pasa por los estados `en cola` -> `en curso` -> `terminada`
-  /// o `fallida`. Si ocurre un error transitorio (o se activa
-  /// [provocarFalloPrueba] sobre la primera carta), reintenta hasta
-  /// [maxReintentos] veces aplicando espera creciente (`esperaBaseBackoff * 2^i`).
   Future<ResultadoPoolMazo> cargarMazoConPool({
     required List<EntradaCartaMazo> entradas,
     int kSimultaneas = 4,
     int maxReintentos = 4,
     Duration esperaBaseBackoff = const Duration(milliseconds: 400),
     bool descargarImagenes = true,
+    bool usarCache = true,
     bool provocarFalloPrueba = false,
     int fallosSimuladosPrimeraCarta = 2,
     TokenCancelacionScryfall? tokenCancelacion,
@@ -608,6 +725,8 @@ class ScryfallAdmin {
   }) async {
     final kEfectiva = kSimultaneas.clamp(1, 32);
     final relojTotal = Stopwatch()..start();
+    final httpIniciales = _peticionesHttpSalientes;
+    final evitadasIniciales = _peticionesDeduplicadas;
     int reintentosAcumulados = 0;
 
     final registros = List<RegistroPeticionCarta>.generate(
@@ -641,6 +760,7 @@ class ScryfallAdmin {
       coleccionResuelta = await resolverColeccionCartas(
         entradas,
         tokenCancelacion: tokenCancelacion,
+        usarCache: usarCache,
       );
     } on ScryfallApiException {
       // Si el endpoint de lote fallara temporalmente, cada worker hará fallback individual
@@ -658,6 +778,8 @@ class ScryfallAdmin {
         tiempoMetadatosMicros: relojMetadatos.elapsedMicroseconds,
         tiempoTotalMicros: relojTotal.elapsedMicroseconds,
         reintentosRealizados: 0,
+        peticionesHttpRealizadas: _peticionesHttpSalientes - httpIniciales,
+        peticionesEvitadas: _peticionesDeduplicadas - evitadasIniciales,
       );
     }
 
@@ -710,6 +832,7 @@ class ScryfallAdmin {
             carta ??= await buscarCartaPorNombre(
               reg.entrada.nombre,
               exacta: false,
+              usarCache: usarCache,
             );
 
             if (tokenCancelacion?.cancelado ?? false) return;
@@ -728,7 +851,10 @@ class ScryfallAdmin {
             reg.carta = carta;
             final urlImagen = carta.imagenNormalUrl ?? carta.imagenSmallUrl;
             if (descargarImagenes && urlImagen != null && urlImagen.isNotEmpty) {
-              final bytes = await descargarBytesImagen(urlImagen);
+              final bytes = await descargarBytesImagen(
+                urlImagen,
+                usarCache: usarCache,
+              );
               if (tokenCancelacion?.cancelado ?? false) return;
               reg.bytesImagen = bytes;
             }
@@ -804,31 +930,75 @@ class ScryfallAdmin {
       tiempoPoolImagenesMicros: relojPoolImagenes.elapsedMicroseconds,
       tiempoTotalMicros: relojTotal.elapsedMicroseconds,
       reintentosRealizados: reintentosAcumulados,
+      peticionesHttpRealizadas: _peticionesHttpSalientes - httpIniciales,
+      peticionesEvitadas: _peticionesDeduplicadas - evitadasIniciales,
     );
   }
 
   /// Busca una carta individual por nombre exacto o aproximado (`fuzzy`).
-  /// Retorna `null` si la carta no existe (HTTP 404).
+  /// Protege la sección crítica con `_cartasEnVuelo` y `_cacheCartas` (Bloque 3)
+  /// para evitar llamadas HTTP repetidas si varios widgets piden el mismo comandante.
   Future<CartaScryfall?> buscarCartaPorNombre(
     String nombreCarta, {
     bool exacta = false,
-  }) async {
+    bool usarCache = true,
+  }) {
     final limpio = limpiarNombreLineaMazo(nombreCarta);
-    if (limpio.isEmpty) return null;
+    if (limpio.isEmpty) return Future<CartaScryfall?>.value(null);
 
+    final claveNombre = limpio.toLowerCase();
+    final claveVuelo = '${exacta ? "exact" : "fuzzy"}:$claveNombre';
+
+    // Sección crítica síncrona antes del primer await:
+    // 1. Acierto en caché de metadatos ya resueltos.
+    if (usarCache && _cacheCartas.containsKey(claveNombre)) {
+      _peticionesDeduplicadas++;
+      return Future<CartaScryfall?>.value(_cacheCartas[claveNombre]);
+    }
+
+    // 2. Coalescing: si hay una petición idéntica en vuelo, reutilizar su Future.
+    final enVueloExistente = _cartasEnVuelo[claveVuelo];
+    if (enVueloExistente != null) {
+      _peticionesDeduplicadas++;
+      return enVueloExistente;
+    }
+
+    // 3. Registrar síncronamente la nueva petición en vuelo y limpiarla al concluir.
+    final futuro = _ejecutarBusquedaCartaHttp(
+      limpio,
+      exacta: exacta,
+      claveSolicitada: claveNombre,
+    );
+    _cartasEnVuelo[claveVuelo] = futuro;
+    futuro.whenComplete(() {
+      if (identical(_cartasEnVuelo[claveVuelo], futuro)) {
+        _cartasEnVuelo.remove(claveVuelo);
+      }
+    });
+    return futuro;
+  }
+
+  Future<CartaScryfall?> _ejecutarBusquedaCartaHttp(
+    String nombreLimpio, {
+    required bool exacta,
+    required String claveSolicitada,
+  }) async {
     final parametro = exacta ? 'exact' : 'fuzzy';
     final uri = Uri.parse('$baseUrl/cards/named').replace(
-      queryParameters: {parametro: limpio},
+      queryParameters: {parametro: nombreLimpio},
     );
 
     try {
+      _peticionesHttpSalientes++;
       final response = await _client
           .get(uri, headers: cabecerasScryfall)
           .timeout(timeoutPeticion);
 
       if (response.statusCode == 200) {
         final mapa = jsonDecode(response.body) as Map<String, dynamic>;
-        return CartaScryfall.fromJson(mapa);
+        final carta = CartaScryfall.fromJson(mapa);
+        _guardarCartaEnCache(carta, aliasSolicitado: claveSolicitada);
+        return carta;
       }
 
       if (response.statusCode == 404) {
@@ -859,6 +1029,7 @@ class ScryfallAdmin {
       queryParameters: {'q': texto},
     );
 
+    _peticionesHttpSalientes++;
     final response = await _client
         .get(uri, headers: cabecerasScryfall)
         .timeout(timeoutPeticion);
@@ -879,6 +1050,7 @@ class ScryfallAdmin {
 
   /// Cierra el cliente HTTP subyacente cuando se libera el servicio
   void dispose() {
+    limpiarCaches();
     if (_poseeCliente) {
       _client.close();
     }

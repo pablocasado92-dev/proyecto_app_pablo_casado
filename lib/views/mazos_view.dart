@@ -14,6 +14,7 @@ import '../fb_objects/mazo.dart';
 import '../ins_lib/bot_bars/ins_bot_bar_style1.dart';
 import '../ins_lib/theme/app_theme.dart';
 import '../ins_lib/theme/wubrg_badge_bar.dart';
+import '../ins_lib/widgets/miniatura_carta_scryfall.dart';
 
 class MazosView extends StatefulWidget {
   const MazosView({super.key});
@@ -748,17 +749,7 @@ class _MazosViewState extends State<MazosView> {
                             horizontal: 16,
                             vertical: 8,
                           ),
-                          leading: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColores.suave,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(
-                              Icons.style_rounded,
-                              color: AppColores.oscuro,
-                            ),
-                          ),
+                          leading: MiniaturaCartaScryfall(mazo: mazo),
                           title: Text(
                             mazo.titulo,
                             style: const TextStyle(
