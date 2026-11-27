@@ -1,0 +1,19 @@
+=== BLOQUE 3: NO PEDIR DOS VECES LO MISMO (100 EJECUCIONES ANTES VS DESPUÉS) ===
+Fecha de ejecución: 2026-11-27T09:52:15.348393
+Escenario: Pantalla A (MazosView / MiniaturaCartaScryfall) y Pantalla B (DetalleMazoScryfallView / PerfilContactoView)
+           piden simultáneamente el recurso "/cards/named?fuzzy=Sol+Ring" en 100 ejecuciones (latencia real 20 ms, caché limpia por ronda).
+
+--- RECUENTO ANTES (sin mapa de peticiones en vuelo) ---
+Ejecuciones simultáneas (2 pantallas a la vez): 100
+Peticiones solicitadas por la UI:               200
+Llamadas HTTP recibidas en servidor:            200
+Llamadas DUPLICADAS contabilizadas:             100
+Tiempo total 100 ejecuciones:                   2523 ms
+
+--- RECUENTO DESPUÉS (con sección crítica _cartasEnVuelo) ---
+Ejecuciones simultáneas (2 pantallas a la vez): 100
+Peticiones solicitadas por la UI:               200
+Llamadas HTTP recibidas en servidor:            100
+Llamadas DUPLICADAS contabilizadas:             0
+Peticiones deduplicadas (coalescing en vuelo):  100
+Tiempo total 100 ejecuciones:                   2378 ms

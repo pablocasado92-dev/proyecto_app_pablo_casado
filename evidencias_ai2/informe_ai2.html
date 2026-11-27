@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Informe AI2 — 0490 PSP · UT02 · Pablo Casado</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 10mm 11mm 10mm 11mm;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 8.8pt;
+      line-height: 1.32;
+      color: #1f2937;
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      border-bottom: 2px solid #5a1829;
+      padding-bottom: 6px;
+      margin-bottom: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    header h1 {
+      font-size: 13.5pt;
+      color: #5a1829;
+      margin: 0 0 2px 0;
+    }
+    header .sub {
+      font-size: 8.6pt;
+      color: #4b5563;
+      margin: 0;
+    }
+    header .meta {
+      text-align: right;
+      font-size: 8.2pt;
+      color: #374151;
+    }
+    .repo-box {
+      background: #f8f5f6;
+      border-left: 3.5px solid #5a1829;
+      padding: 5px 9px;
+      margin-bottom: 9px;
+      font-size: 8.4pt;
+    }
+    .repo-box a {
+      color: #5a1829;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    h2 {
+      font-size: 10.6pt;
+      color: #5a1829;
+      margin: 9px 0 4px 0;
+      padding-bottom: 2px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    h3 {
+      font-size: 9.2pt;
+      color: #111827;
+      margin: 6px 0 3px 0;
+    }
+    p {
+      margin: 0 0 5px 0;
+      text-align: justify;
+    }
+    ul {
+      margin: 2px 0 5px 0;
+      padding-left: 16px;
+    }
+    li {
+      margin-bottom: 2px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 4px 0 6px 0;
+      font-size: 8.3pt;
+    }
+    th, td {
+      border: 1px solid #d1d5db;
+      padding: 3.5px 6px;
+      text-align: left;
+    }
+    th {
+      background: #f3e8eb;
+      color: #4c1120;
+      font-weight: 600;
+    }
+    td.num, th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    pre {
+      background: #111827;
+      color: #f3f4f6;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 7.3pt;
+      line-height: 1.28;
+      padding: 5px 7px;
+      border-radius: 4px;
+      margin: 3px 0 6px 0;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .hl {
+      color: #fbbf24;
+      font-weight: bold;
+    }
+    .hl-ok {
+      color: #34d399;
+      font-weight: bold;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 7.8pt;
+      font-weight: 600;
+    }
+    .badge-ok { background: #d1fae5; color: #065f46; }
+    .badge-bad { background: #fee2e2; color: #991b1b; }
+    .page-break {
+      page-break-before: always;
+    }
+    code {
+      font-family: Consolas, monospace;
+      font-size: 8.2pt;
+      background: #f3f4f6;
+      padding: 0 3px;
+      border-radius: 2px;
+    }
+    .chart-box {
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      padding: 4px;
+      background: #ffffff;
+    }
+    .note {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 8.4pt;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Actividad Individual AI2 · Tu aplicación habla con la red sin congelarse</h1>
+    <p class="sub">0490 · Programación de servicios y procesos · UT02 (Isolates, concurrencia, sincronización y prioridad) · 2º DAM</p>
+  </div>
+  <div class="meta">
+    <strong>Alumno:</strong> Pablo Casado<br>
+    <strong>Proyecto:</strong> App MTG (Flutter + Scryfall API)<br>
+    <strong>Fecha:</strong> 27/11/2026
+  </div>
+</header>
+
+<div class="repo-box">
+  <strong>Rama de entrega (individual):</strong>
+  <a href="https://github.com/pablocasado92-dev/proyecto_app_pablo_casado/tree/feat/psp-ut02-ai2-scryfall">
+    https://github.com/pablocasado92-dev/proyecto_app_pablo_casado/tree/feat/psp-ut02-ai2-scryfall
+  </a><br>
+  <strong>Recurso y pantallas:</strong> API pública gratuita <code>https://api.scryfall.com</code> (sin clave) y CDN <code>cards.scryfall.io</code>, integrados en <code>ScryfallAdmin</code>, <code>CatalogoScryfallView</code>, <code>DetalleMazoScryfallView</code>, <code>MazosView</code> y <code>MiniaturaCartaScryfall</code>. Todas las trazas y recuentos se incluyen en <code>evidencias_ai2/</code> (sin datos personales reales) y se validan con <code>test/scryfall_ai2_test.dart</code>.
+</div>
+
+<h2>Bloque 1 — Esperar o calcular (Stopwatch, Isolate.run y cierre limpio)</h2>
+<p>
+  En <code>ScryfallAdmin.descargarCatalogoCartas</code> y <code>CatalogoScryfallView</code> se descargan páginas reales del catálogo de Commander (<code>GET /cards/search?q=f:commander&amp;order=edhrec&amp;page=1</code>, payload de <strong>888,8 KB</strong> con <strong>175 cartas</strong>) midiendo con <code>Stopwatch</code> por separado la espera de red HTTP y el coste de CPU de <code>jsonDecode</code> + mapeo a <code>CartaScryfall</code> (evidencia: <code>evidencias_ai2/bloque1_stopwatch_isolate.txt</code>):
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Modo de decodificación</th>
+      <th class="num">Payload</th>
+      <th class="num">Red HTTP (<code>await</code>)</th>
+      <th class="num"><code>jsonDecode</code> + mapeo</th>
+      <th class="num">Isolates activos al fin</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Hilo principal (UI Isolate)</td>
+      <td class="num">888,8 KB (175 cartas)</td>
+      <td class="num">1925,20 ms <small>(TLS frío)</small></td>
+      <td class="num"><strong>23,13 ms</strong> <span class="badge badge-bad">&gt; 16,67 ms</span></td>
+      <td class="num">0</td>
+    </tr>
+    <tr>
+      <td>Hilo secundario (<code>Isolate.run</code>)</td>
+      <td class="num">888,8 KB (175 cartas)</td>
+      <td class="num">39,62 ms <small>(keep-alive)</small></td>
+      <td class="num"><strong>16,18 ms</strong> <span class="badge badge-ok">fuera de UI</span></td>
+      <td class="num">0</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>
+  <strong>Justificación:</strong> La petición HTTP es una operación <em>I/O-bound</em>: aunque tarde 1925 ms, con <code>await</code> el hilo UI cede el control al <em>event loop</em> del sistema operativo y sigue pintando fotogramas normalmente. En cambio, <code>jsonDecode</code> + construcción de 175 objetos es <em>CPU-bound</em> y síncrono: esos <strong>23,13 ms</strong> bloquean el hilo UI superando el presupuesto de <strong>16,67 ms por fotograma (60 Hz)</strong>, provocando saltos visibles en la animación. Al mover la función pura <code>parsearCatalogoJsonPuro</code> a <code>Isolate.run</code>, la animación del anillo giratorio en <code>CatalogoScryfallView</code> (medida con <code>Ticker</code>) se mantiene fluida sin perder fotogramas.
+</p>
+<p>
+  <strong>Cierre limpio sin puertos abiertos:</strong> <code>Isolate.run</code> encapsula un único <code>ReceivePort</code> interno que se cierra automáticamente en el bloque <code>finally</code> al terminar. Además, <code>CatalogoScryfallView.dispose()</code> invoca <code>TokenCancelacionScryfall.cancelar()</code>, cerrando el socket HTTP efímero y descartando resultados si la vista ya no está montada. La traza confirma el ciclo completo y <code>isolatesActivos=0</code>:
+</p>
+<pre>[2026-11-27T09:52:17.723462] Isolate.run iniciado (isolatesActivos=1)
+Isolate finalizado y ReceivePort cerrado [2026-11-27T09:52:17.723462 -&gt; 2026-11-27T09:52:17.743450] · isolatesActivos=0
+# Cancelación al cerrar pantalla (dispose):
+Socket HTTP cerrado al cancelar/salir de la pantalla -&gt; ScryfallApiException(red): Carga abortada limpiamente · isolatesActivos=0</pre>
+
+<h2>Bloque 2 — Varias peticiones a la vez (Pool K, curva y reintentos con backoff)</h2>
+<p>
+  En <code>ScryfallAdmin.cargarMazoConPool</code> y <code>DetalleMazoScryfallView</code> se carga un mazo Commander real completo de <strong>65 cartas únicas</strong> (1 <code>POST /cards/collection</code> para metadatos + 65 descargas de imagen desde <code>cards.scryfall.io</code> = <strong>66 peticiones HTTP reales</strong> sin caché entre rondas) con un pool de exactamente <code>K</code> trabajadores concurrentes (evidencia: <code>evidencias_ai2/bloque2_curva_k_y_reintentos.txt</code>):
+</p>
+
+<div class="grid-2">
+  <table>
+    <thead>
+      <tr>
+        <th class="num">K</th>
+        <th class="num">Metadatos</th>
+        <th class="num">Pool Imágenes</th>
+        <th class="num">Total</th>
+        <th class="num">OK / Err</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td class="num"><strong>1</strong></td><td class="num">1760,2 ms</td><td class="num">2694,0 ms</td><td class="num"><strong>4454,7 ms</strong></td><td class="num">65 / 0</td></tr>
+      <tr><td class="num"><strong>4</strong></td><td class="num">1553,5 ms</td><td class="num">1432,2 ms</td><td class="num"><strong>2985,7 ms</strong></td><td class="num">65 / 0</td></tr>
+      <tr><td class="num"><strong>8</strong></td><td class="num">1389,1 ms</td><td class="num"><strong>724,9 ms</strong></td><td class="num"><strong>2114,1 ms</strong></td><td class="num">65 / 0</td></tr>
+      <tr><td class="num"><strong>16</strong></td><td class="num">1939,7 ms</td><td class="num">675,6 ms</td><td class="num"><strong>2615,4 ms</strong></td><td class="num">65 / 0</td></tr>
+    </tbody>
+  </table>
+  <div class="chart-box">
+    <svg viewBox="0 0 280 128" width="100%" height="118" xmlns="http://www.w3.org/2000/svg">
+      <line x1="36" y1="15" x2="36" y2="100" stroke="#9ca3af" stroke-width="1"/>
+      <line x1="36" y1="100" x2="265" y2="100" stroke="#9ca3af" stroke-width="1"/>
+      <line x1="36" y1="58" x2="265" y2="58" stroke="#e5e7eb" stroke-dasharray="3,2"/>
+      <line x1="36" y1="20" x2="265" y2="20" stroke="#e5e7eb" stroke-dasharray="3,2"/>
+      <text x="32" y="102" font-size="7.5" text-anchor="end" fill="#4b5563">0</text>
+      <text x="32" y="61" font-size="7.5" text-anchor="end" fill="#4b5563">2500</text>
+      <text x="32" y="23" font-size="7.5" text-anchor="end" fill="#4b5563">5000 ms</text>
+      <!-- Total: K=1 (4455->29), K=4 (2986->52), K=8 (2114->66), K=16 (2615->58) -->
+      <polyline fill="none" stroke="#5a1829" stroke-width="2" points="60,29 125,52 190,66 250,58"/>
+      <!-- Pool Img: K=1 (2694->57), K=4 (1432->77), K=8 (725->88), K=16 (676->89) -->
+      <polyline fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="4,2" points="60,57 125,77 190,88 250,89"/>
+      <circle cx="60" cy="29" r="3" fill="#5a1829"/><circle cx="125" cy="52" r="3" fill="#5a1829"/>
+      <circle cx="190" cy="66" r="3" fill="#5a1829"/><circle cx="250" cy="58" r="3" fill="#5a1829"/>
+      <circle cx="60" cy="57" r="2.8" fill="#2563eb"/><circle cx="125" cy="77" r="2.8" fill="#2563eb"/>
+      <circle cx="190" cy="88" r="2.8" fill="#2563eb"/><circle cx="250" cy="89" r="2.8" fill="#2563eb"/>
+      <text x="60" y="112" font-size="8" text-anchor="middle" fill="#111827">K=1</text>
+      <text x="125" y="112" font-size="8" text-anchor="middle" fill="#111827">K=4</text>
+      <text x="190" y="112" font-size="8" text-anchor="middle" fill="#111827">K=8</text>
+      <text x="250" y="112" font-size="8" text-anchor="middle" fill="#111827">K=16</text>
+      <rect x="148" y="4" width="114" height="22" fill="#fff" stroke="#e5e7eb"/>
+      <line x1="153" y1="11" x2="168" y2="11" stroke="#5a1829" stroke-width="2"/>
+      <text x="172" y="14" font-size="7" fill="#111827">Tiempo Total (ms)</text>
+      <line x1="153" y1="20" x2="168" y2="20" stroke="#2563eb" stroke-width="2" stroke-dasharray="4,2"/>
+      <text x="172" y="23" font-size="7" fill="#111827">Pool Imágenes (ms)</text>
+    </svg>
+  </div>
+</div>
+
+<p>
+  <strong>Explicación de la curva:</strong> Con <code>K=1</code> las 65 descargas se ejecutan secuencialmente acumulando todas las latencias RTT (2694 ms en imágenes, 4454,7 ms total). Al subir a <code>K=4</code> y <code>K=8</code> la latencia se solapa en paralelo y el pool de imágenes cae un <strong>73%</strong> (hasta 724,9 ms; mínimo total en <code>K=8</code> con 2114,1 ms). Al pasar de <code>K=8</code> a <code>K=16</code> aparecen <strong>rendimientos decrecientes</strong>: el pool apenas ahorra 49 ms porque se saturan el ancho de banda, la negociación TCP/TLS y el límite de conexiones por host del CDN, mientras la latencia variable de metadatos incluso empeora el total. Por ello <code>K=4..8</code> es el punto óptimo.
+</p>
+
+<h3>Estados de cada petición y reintento con espera creciente (fallo 503 provocado)</h3>
+<p>
+  Cada carta se registra con <code>EstadoPeticionScryfall</code> (<code>en cola</code>, <code>en curso</code>, <code>terminada</code>, <code>fallida</code>). Al activar <code>provocarFalloPrueba: true</code> (2 fallos <code>503 Service Unavailable</code> sobre la primera carta con espera base de 400 ms y backoff exponencial <code>400ms × 2^intento</code>), la petición se recupera en el 3º intento sin bloquear al resto de trabajadores:
+</p>
+<pre>[+0ms]    Atraxa, Praetors' Voice -&gt; en cola
+[+315ms]  Atraxa, Praetors' Voice -&gt; en curso (worker #1 · intento 1)
+[+366ms]  Atraxa, Praetors' Voice -&gt; <span class="hl">fallida (reintentando tras 400ms)</span>
+[+766ms]  Atraxa, Praetors' Voice -&gt; en curso (worker #1 · intento 2)
+[+818ms]  Atraxa, Praetors' Voice -&gt; <span class="hl">fallida (reintentando tras 800ms)</span>
+[+1619ms] Atraxa, Praetors' Voice -&gt; en curso (worker #1 · intento 3)
+[+1710ms] Atraxa, Praetors' Voice -&gt; <span class="hl-ok">terminada (worker #1 · intento 3)</span>
+# En paralelo, worker #2 completó Sol Ring en [+379ms] sin esperar a los reintentos de worker #1.</pre>
+
+<h2>Bloque 3 — No pedir dos veces lo mismo (100 ejecuciones antes vs después)</h2>
+<p>
+  En la app, dos pantallas pueden solicitar simultáneamente la misma carta antes de que llegue la primera respuesta (p. ej. <code>MazosView</code> / <code>MiniaturaCartaScryfall</code> al renderizar miniaturas y <code>DetalleMazoScryfallView</code> / <code>PerfilContactoView</code> al abrir el detalle del mazo). Para medir el problema de forma aislada y reproducible sin riesgo de bloqueo <code>429</code> en Scryfall, se ejecutaron <strong>100 rondas</strong> contra un servidor HTTP local con 20 ms de latencia real, limpiando la caché en cada ronda para evaluar estrictamente la concurrencia en vuelo sobre <code>/cards/named?fuzzy=Sol+Ring</code> (evidencia: <code>evidencias_ai2/bloque3_duplicados_100_ejecuciones.txt</code>):
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Escenario (100 ejecuciones simultáneas de 2 pantallas)</th>
+      <th class="num">Peticiones UI</th>
+      <th class="num">HTTP reales al servidor</th>
+      <th class="num">Llamadas duplicadas</th>
+      <th class="num">Deduplicadas (en vuelo)</th>
+      <th class="num">Tiempo total</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>ANTES</strong> (<code>protegerSeccionCritica: false</code>)</td>
+      <td class="num">200</td>
+      <td class="num">200</td>
+      <td class="num"><span class="badge badge-bad">100 duplicadas</span></td>
+      <td class="num">0</td>
+      <td class="num">2523 ms</td>
+    </tr>
+    <tr>
+      <td><strong>DESPUÉS</strong> (mapa compartido <code>_cartasEnVuelo</code>)</td>
+      <td class="num">200</td>
+      <td class="num">100</td>
+      <td class="num"><span class="badge badge-ok">0 duplicadas</span></td>
+      <td class="num">100</td>
+      <td class="num">2378 ms</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>
+  <strong>Mecanismo de protección (sección crítica):</strong> En <code>ScryfallAdmin.buscarCartaPorNombre</code> (y análogamente <code>descargarBytesImagen</code> con <code>_imagenesEnVuelo</code>), antes de lanzar la petición HTTP se comprueba síncronamente el mapa compartido <code>_cartasEnVuelo[claveVuelo]</code>. Al ejecutarse en el <em>event loop</em> mono-hilo de Dart, la comprobación e inserción del <code>Future</code> antes del primer <code>await</code> es atómica: la segunda pantalla recibe exactamente el mismo <code>Future</code> en curso (<em>request coalescing</em>) y ambos consumidores reciben la respuesta cuando termina la única llamada HTTP; en <code>whenComplete</code> se elimina la entrada del mapa. Así se reducen las llamadas duplicadas de <strong>100 a 0</strong> en 100 ejecuciones.
+</p>
+
+<h2>Bloque 4 — Lo del usuario primero (Prioridad, anti-inanición y peor caso)</h2>
+<p>
+  <code>ScryfallAdmin</code> canaliza todas las peticiones de red por una cola centralizada con dos colas FIFO separadas (<code>_colaUsuario</code> y <code>_colaFondo</code>), asignando a cada operación un identificador único secuencial (<code>REQ-XXXX</code>) y marca temporal ISO-8601. En la app, <code>MazosView</code> dispara <code>precargarMazosEnFondo</code> con prioridad <code>FONDO</code>, mientras las acciones interactivas (catálogo, abrir un mazo, buscar carta) usan prioridad <code>USUARIO</code> (evidencia: <code>evidencias_ai2/bloque4_traza_prioridad_y_antiinanicion.txt</code>).
+</p>
+
+<h3>Traza 4A — Las peticiones del usuario adelantan a la sincronización de fondo</h3>
+<p>
+  Con <code>maxConcurrentesCola = 1</code>, se encolan primero 3 peticiones <code>FONDO</code> (<code>REQ-0001..0003</code>) y acto seguido 2 de <code>USUARIO</code> (<code>REQ-0004..0005</code>). Tras despachar <code>REQ-0001</code> (el slot estaba libre), <strong><code>REQ-0004</code> y <code>REQ-0005</code> adelantan inmediatamente a <code>REQ-0002</code> y <code>REQ-0003</code></strong>:
+</p>
+<pre>[2026-11-27T09:52:37.763014] REQ-0001 [FONDO]   GET /cards/named (SyncFondo_1 (Command Tower))
+[2026-11-27T09:52:37.793815] <span class="hl-ok">REQ-0004 [USUARIO] GET /cards/named (Usuario_1)</span>
+[2026-11-27T09:52:37.821939] <span class="hl-ok">REQ-0005 [USUARIO] GET /cards/named (Usuario_2 (Sol Ring))</span>
+[2026-11-27T09:52:37.851481] REQ-0002 [FONDO]   GET /cards/named (SyncFondo_2 (Arcane Signet))
+[2026-11-27T09:52:37.880509] REQ-0003 [FONDO]   GET /cards/named (SyncFondo_3)</pre>
+
+<h3>Traza 4B — La sincronización de fondo se ejecuta aunque el usuario no pare de pedir</h3>
+<p>
+  <strong>Mecanismo anti-inanición (<em>aging / fair-share counter</em>):</strong> <code>_despacharSiguienteEnCola()</code> mantiene el contador <code>_turnosUsuarioConsecutivos</code>. Cuando ambas colas tienen tareas pendientes y el usuario acumula <code>maxTurnosUsuarioSinFondo = 3</code> despachos seguidos, la cola promueve obligatoriamente una tarea de <code>_colaFondo</code> marcándola con <code>+ANTI-INANICION</code> y reinicia el contador a 0. Bajo un flujo continuo de 10 peticiones de usuario, las dos tareas de fondo pendientes (<code>REQ-0002</code> y <code>REQ-0003</code>) se ejecutan de forma garantizada en los turnos 5º y 9º:
+</p>
+<pre>[2026-11-27T09:52:37.909141] REQ-0001 [USUARIO]              GET /cards/named (Usuario_01)
+[2026-11-27T09:52:37.939399] REQ-0004 [USUARIO]              GET /cards/named (Usuario_02 (Navegacion continua))
+[2026-11-27T09:52:37.969614] REQ-0005 [USUARIO]              GET /cards/named (Usuario_03 (Navegacion continua))
+[2026-11-27T09:52:37.999368] REQ-0006 [USUARIO]              GET /cards/named (Usuario_04 (Navegacion continua))
+[2026-11-27T09:52:38.028869] <span class="hl">REQ-0002 [FONDO+ANTI-INANICION] GET /cards/named (SyncFondo_A (Precarga Mazo 1))</span>
+[2026-11-27T09:52:38.056918] REQ-0007 [USUARIO]              GET /cards/named (Usuario_05 (Navegacion continua))
+[2026-11-27T09:52:38.085253] REQ-0008 [USUARIO]              GET /cards/named (Usuario_06 (Navegacion continua))
+[2026-11-27T09:52:38.113561] REQ-0009 [USUARIO]              GET /cards/named (Usuario_07 (Navegacion continua))
+[2026-11-27T09:52:38.142117] <span class="hl">REQ-0003 [FONDO+ANTI-INANICION] GET /cards/named (SyncFondo_B (Precarga Mazo 2))</span>
+[2026-11-27T09:52:38.170449] REQ-0010 [USUARIO]              GET /cards/named (Usuario_08 (Navegacion continua))
+[2026-11-27T09:52:38.197567] REQ-0011 [USUARIO]              GET /cards/named (Usuario_09 (Navegacion continua))
+[2026-11-27T09:52:38.226810] REQ-0012 [USUARIO]              GET /cards/named (Usuario_10 (Navegacion continua))</pre>
+
+<div class="note">
+  <strong>Análisis del peor caso para la regla de prioridad (<code>3 : 1</code> no expropiativa):</strong>
+  <ol style="margin:3px 0 0 0; padding-left:16px;">
+    <li><strong>Peor caso para una tarea de <code>FONDO</code> (latencia acotada pero alta):</strong> Si hay <code>M</code> tareas de fondo en cola y el usuario genera una ráfaga ininterrumpida de peticiones lentas (hasta <code>T_max = 15 s</code> de timeout), la <em>k</em>-ésima tarea de fondo solo avanza 1 posición cada 4 despachos (3 de usuario + 1 de fondo), pudiendo esperar hasta <code>(3k + 1) × T_max</code> antes de iniciarse. Nunca sufre inanición infinita, pero su tiempo de espera crece linealmente con <code>M</code> y con la duración de las peticiones de usuario.</li>
+    <li><strong>Peor caso para una tarea de <code>USUARIO</code> (inversión de prioridad no expropiativa):</strong> La cola no expropia peticiones HTTP ya en vuelo. Si todos los slots (<code>maxConcurrentesCola</code>) acaban de ocuparse por tareas de <code>FONDO</code> que sufren latencia extrema o timeout de 15 s justo un milisegundo antes de una acción del usuario (o cuando salta la promoción <code>+ANTI-INANICION</code>), el usuario debe esperar a que se libere al menos un slot. Reservar 1 slot exclusivo para usuario o usar timeouts más cortos en <code>FONDO</code> mitigaría este escenario.</li>
+  </ol>
+</div>
+
+<h2>Resumen de evidencias y verificación en el repositorio</h2>
+<ul>
+  <li><code>evidencias_ai2/bloque1_stopwatch_isolate.txt</code> · Mediciones reales de Scryfall (888,8 KB), ciclo de vida del isolate y cierre en <code>dispose()</code>.</li>
+  <li><code>evidencias_ai2/bloque2_curva_k_y_reintentos.txt</code> · Tabla real <code>K = 1, 4, 8, 16</code> (65 cartas Commander) + traza de estados y backoff <code>400ms -&gt; 800ms</code>.</li>
+  <li><code>evidencias_ai2/bloque3_duplicados_100_ejecuciones.txt</code> · Recuentos de 100 ejecuciones antes (100 duplicadas) y después (0 duplicadas).</li>
+  <li><code>evidencias_ai2/bloque4_traza_prioridad_y_antiinanicion.txt</code> · Trazas con ID <code>REQ-XXXX</code> y timestamp ISO-8601 (adelantamiento + anti-inanición).</li>
+  <li><code>test/scryfall_ai2_test.dart</code> y <code>tool/generar_evidencias_ai2.dart</code> · Suite automatizada en verde junto a los 22 tests previos del proyecto.</li>
+</ul>
+
+</body>
+</html>

@@ -1,0 +1,31 @@
+=== BLOQUE 1: ESPERAR O CALCULAR (STOPWATCH + ISOLATE.RUN + CIERRE LIMPIO) ===
+Fecha de ejecución: 2026-11-27T09:52:15.348393
+Entorno: windows ("Windows 11 Pro" 10.0 (Build 26300))
+Endpoint real: https://api.scryfall.com/cards/search?q=f:commander&order=edhrec&page=1
+
+--- 1A. Decodificación en Hilo Principal (UI Isolate) ---
+Payload recibido: 888.8 KB (175 cartas)
+Tiempo Red HTTP (await): 1925.20 ms (1925198 us)
+Tiempo jsonDecode (UI):  23.13 ms (23132 us)
+Isolates activos al terminar: 0
+Traza:
+  Iniciando GET https://api.scryfall.com/cards/search?q=f%3Acommander&order=edhrec&page=1 (espera asíncrona con await)
+  Ejecutando jsonDecode en el hilo principal (UI isolate)
+  Ejecutado síncronamente en hilo principal · isolatesActivos=0
+
+--- 1B. Decodificación en Isolate.run (Hilo Secundario) ---
+Payload recibido: 888.8 KB (175 cartas)
+Tiempo Red HTTP (await):     39.62 ms (39621 us)
+Tiempo jsonDecode (Isolate): 16.18 ms (16180 us)
+Isolates activos al terminar: 0
+Traza ciclo de vida:
+  Iniciando GET https://api.scryfall.com/cards/search?q=f%3Acommander&order=edhrec&page=1 (espera asíncrona con await)
+  [2026-11-27T09:52:17.723462] Isolate.run iniciado (isolatesActivos=1)
+  Isolate finalizado y ReceivePort cerrado [2026-11-27T09:52:17.723462 -> 2026-11-27T09:52:17.743450] · isolatesActivos=0
+
+--- 1C. Cierre de pantalla (dispose) a mitad de descarga ---
+Resultado capturado tras cancelar token: ScryfallApiException(red): Carga abortada limpiamente al cerrar vista
+Isolates activos tras cierre: 0
+Trazas de cancelación:
+  Iniciando GET http://127.0.0.1:53517/cards/search?q=f%3Acommander&order=edhrec&page=1 (espera asíncrona con await)
+  Socket HTTP cerrado al cancelar/salir de la pantalla

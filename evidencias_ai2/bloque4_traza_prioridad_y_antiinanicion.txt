@@ -1,0 +1,26 @@
+=== BLOQUE 4: COLA CON PRIORIDAD (USUARIO VS FONDO) Y ANTI-INANICIÓN ===
+Fecha de ejecución: 2026-11-27T09:52:15.348393
+Configuración de cola: maxConcurrentesCola=1, maxTurnosUsuarioSinFondo=3
+
+--- TRAZA 4A: Peticiones de USUARIO adelantan a sincronización de FONDO ---
+(Se encolan primero 3 tareas de FONDO y enseguida 2 peticiones de USUARIO)
+  [2026-11-27T09:52:37.763014] REQ-0001 [FONDO] GET /cards/named (SyncFondo_1 (Command Tower))
+  [2026-11-27T09:52:37.793815] REQ-0004 [USUARIO] GET /cards/named (Usuario_1)
+  [2026-11-27T09:52:37.821939] REQ-0005 [USUARIO] GET /cards/named (Usuario_2 (Sol Ring))
+  [2026-11-27T09:52:37.851481] REQ-0002 [FONDO] GET /cards/named (SyncFondo_2 (Arcane Signet))
+  [2026-11-27T09:52:37.880509] REQ-0003 [FONDO] GET /cards/named (SyncFondo_3)
+
+--- TRAZA 4B: Carga continua de USUARIO sin inanición de FONDO ---
+(Mecanismo: tras maxTurnosUsuarioSinFondo=3 despachos seguidos de USUARIO con FONDO esperando, se promueve 1 tarea de FONDO)
+  [2026-11-27T09:52:37.909141] REQ-0001 [USUARIO] GET /cards/named (Usuario_01)
+  [2026-11-27T09:52:37.939399] REQ-0004 [USUARIO] GET /cards/named (Usuario_02 (Navegacion continua))
+  [2026-11-27T09:52:37.969614] REQ-0005 [USUARIO] GET /cards/named (Usuario_03 (Navegacion continua))
+  [2026-11-27T09:52:37.999368] REQ-0006 [USUARIO] GET /cards/named (Usuario_04 (Navegacion continua))
+  [2026-11-27T09:52:38.028869] REQ-0002 [FONDO+ANTI-INANICION] GET /cards/named (SyncFondo_A (Precarga Mazo 1))
+  [2026-11-27T09:52:38.056918] REQ-0007 [USUARIO] GET /cards/named (Usuario_05 (Navegacion continua))
+  [2026-11-27T09:52:38.085253] REQ-0008 [USUARIO] GET /cards/named (Usuario_06 (Navegacion continua))
+  [2026-11-27T09:52:38.113561] REQ-0009 [USUARIO] GET /cards/named (Usuario_07 (Navegacion continua))
+  [2026-11-27T09:52:38.142117] REQ-0003 [FONDO+ANTI-INANICION] GET /cards/named (SyncFondo_B (Precarga Mazo 2))
+  [2026-11-27T09:52:38.170449] REQ-0010 [USUARIO] GET /cards/named (Usuario_08 (Navegacion continua))
+  [2026-11-27T09:52:38.197567] REQ-0011 [USUARIO] GET /cards/named (Usuario_09 (Navegacion continua))
+  [2026-11-27T09:52:38.226810] REQ-0012 [USUARIO] GET /cards/named (Usuario_10 (Navegacion continua))

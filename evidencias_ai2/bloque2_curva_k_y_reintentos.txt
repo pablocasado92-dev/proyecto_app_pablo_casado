@@ -1,0 +1,26 @@
+=== BLOQUE 2: POOL CONCURRENTE (K = 1, 4, 8, 16), ESTADOS Y BACKOFF ===
+Fecha de ejecución: 2026-11-27T09:52:15.348393
+Mazo Commander real: 65 cartas únicas contra Scryfall + CDN cards.scryfall.io
+
+--- 2A. Curva de tiempos para K = 1, 4, 8 y 16 (sin caché entre rondas) ---
+K  | Metadatos (ms) | Pool Imágenes (ms) | Total (ms) | Terminadas | Fallidas | HTTP Reales
+---|----------------|--------------------|------------|------------|----------|------------
+1  |         1760.2 |             2694.0 |     4454.7 |         65 |        0 |          66
+4  |         1553.5 |             1432.2 |     2985.7 |         65 |        0 |          66
+8  |         1389.1 |              724.9 |     2114.1 |         65 |        0 |          66
+16 |         1939.7 |              675.6 |     2615.4 |         65 |        0 |          66
+
+--- 2B. Registro de los 4 estados y reintentos con espera creciente (fallo 503 provocado) ---
+Resumen: terminadas=4, fallidas=0, reintentosRealizados=2, tiempoTotal=1710.2 ms
+Transiciones de estado de la carta con fallo provocado (Atraxa, Praetors' Voice):
+  [+0ms] Atraxa, Praetors' Voice -> en cola
+  [+315ms] Atraxa, Praetors' Voice -> en curso (worker #1 · intento 1)
+  [+366ms] Atraxa, Praetors' Voice -> fallida (reintentando tras 400ms)
+  [+766ms] Atraxa, Praetors' Voice -> en curso (worker #1 · intento 2)
+  [+818ms] Atraxa, Praetors' Voice -> fallida (reintentando tras 800ms)
+  [+1619ms] Atraxa, Praetors' Voice -> en curso (worker #1 · intento 3)
+  [+1710ms] Atraxa, Praetors' Voice -> terminada (worker #1 · intento 3)
+Transiciones de otra carta del mismo lote (Sol Ring):
+  [+0ms] Sol Ring -> en cola
+  [+315ms] Sol Ring -> en curso (worker #2 · intento 1)
+  [+379ms] Sol Ring -> terminada (worker #2 · intento 1)
