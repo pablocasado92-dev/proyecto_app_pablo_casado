@@ -889,6 +889,7 @@ class ScryfallAdmin {
   Future<Uint8List> descargarBytesImagen(
     String urlImagen, {
     bool usarCache = true,
+    bool protegerSeccionCritica = true,
     PrioridadPeticionScryfall prioridad = PrioridadPeticionScryfall.usuario,
   }) {
     final claveUrl = urlImagen.trim();
@@ -898,10 +899,12 @@ class ScryfallAdmin {
       return Future<Uint8List>.value(_cacheImagenes[claveUrl]!);
     }
 
-    final enVueloExistente = _imagenesEnVuelo[claveUrl];
-    if (enVueloExistente != null) {
-      _peticionesDeduplicadas++;
-      return enVueloExistente;
+    if (protegerSeccionCritica) {
+      final enVueloExistente = _imagenesEnVuelo[claveUrl];
+      if (enVueloExistente != null) {
+        _peticionesDeduplicadas++;
+        return enVueloExistente;
+      }
     }
 
     final futuro = _encolarConPrioridad<Uint8List>(
@@ -909,12 +912,14 @@ class ScryfallAdmin {
       descripcion: 'GET imagen CDN (${_resumirUrl(claveUrl)})',
       accion: () => _ejecutarDescargaImagenHttp(claveUrl),
     );
-    _imagenesEnVuelo[claveUrl] = futuro;
-    futuro.whenComplete(() {
-      if (identical(_imagenesEnVuelo[claveUrl], futuro)) {
-        _imagenesEnVuelo.remove(claveUrl);
-      }
-    });
+    if (protegerSeccionCritica) {
+      _imagenesEnVuelo[claveUrl] = futuro;
+      futuro.whenComplete(() {
+        if (identical(_imagenesEnVuelo[claveUrl], futuro)) {
+          _imagenesEnVuelo.remove(claveUrl);
+        }
+      });
+    }
     return futuro;
   }
 
@@ -1209,6 +1214,7 @@ class ScryfallAdmin {
     String nombreCarta, {
     bool exacta = false,
     bool usarCache = true,
+    bool protegerSeccionCritica = true,
     PrioridadPeticionScryfall prioridad = PrioridadPeticionScryfall.usuario,
   }) {
     final limpio = limpiarNombreLineaMazo(nombreCarta);
@@ -1222,10 +1228,12 @@ class ScryfallAdmin {
       return Future<CartaScryfall?>.value(_cacheCartas[claveNombre]);
     }
 
-    final enVueloExistente = _cartasEnVuelo[claveVuelo];
-    if (enVueloExistente != null) {
-      _peticionesDeduplicadas++;
-      return enVueloExistente;
+    if (protegerSeccionCritica) {
+      final enVueloExistente = _cartasEnVuelo[claveVuelo];
+      if (enVueloExistente != null) {
+        _peticionesDeduplicadas++;
+        return enVueloExistente;
+      }
     }
 
     final futuro = _encolarConPrioridad<CartaScryfall?>(
@@ -1237,12 +1245,14 @@ class ScryfallAdmin {
         claveSolicitada: claveNombre,
       ),
     );
-    _cartasEnVuelo[claveVuelo] = futuro;
-    futuro.whenComplete(() {
-      if (identical(_cartasEnVuelo[claveVuelo], futuro)) {
-        _cartasEnVuelo.remove(claveVuelo);
-      }
-    });
+    if (protegerSeccionCritica) {
+      _cartasEnVuelo[claveVuelo] = futuro;
+      futuro.whenComplete(() {
+        if (identical(_cartasEnVuelo[claveVuelo], futuro)) {
+          _cartasEnVuelo.remove(claveVuelo);
+        }
+      });
+    }
     return futuro;
   }
 
