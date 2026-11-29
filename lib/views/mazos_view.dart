@@ -43,6 +43,7 @@ class _MazosViewState extends State<MazosView> {
   @override
   void initState() {
     super.initState();
+    DataHolder.instance.iBotBarIndex = 4;
     _cargarMazos();
   }
 
@@ -643,7 +644,7 @@ class _MazosViewState extends State<MazosView> {
         ],
       ),
       bottomNavigationBar: InsBotBarStyle1(
-        iBarIndex: 0,
+        iBarIndex: 4,
         sBadge2: DataHolder.instance.sMessagesBadgeText,
       ),
       floatingActionButton: FloatingActionButton.extended(

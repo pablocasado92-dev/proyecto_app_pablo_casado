@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../../data/data_holder.dart';
 
 /// =====================================================================
-/// InsBotBarStyle1 — BARRA DE NAVEGACIÓN INFERIOR REUTILIZABLE (4 PESTAÑAS)
+/// InsBotBarStyle1 — BARRA DE NAVEGACIÓN INFERIOR REUTILIZABLE (5 PESTAÑAS)
 /// ---------------------------------------------------------------------
-/// Componente de barra de navegación inferior con 4 pestañas:
+/// Componente de barra de navegación inferior con 5 pestañas:
 ///   0 Principal -> "/home"
-///   1 Perfiles  -> "/edit_profile"
+///   1 Mesas MTG -> "/edit_profile"
 ///   2 Mapa      -> "/mapa"
 ///   3 Contactos -> "/conversaciones"
+///   4 Mazos     -> "/mazos"
 /// =====================================================================
 class InsBotBarStyle1 extends StatefulWidget {
   final bool blBadge1;
@@ -51,6 +52,9 @@ class _InsBotBarStyle1State extends State<InsBotBarStyle1> {
         break;
       case 3:
         Navigator.popAndPushNamed(context, "/conversaciones");
+        break;
+      case 4:
+        Navigator.popAndPushNamed(context, "/mazos");
         break;
     }
     setState(() {
@@ -95,6 +99,11 @@ class _InsBotBarStyle1State extends State<InsBotBarStyle1> {
             child: const Icon(Icons.people_outline_rounded),
           ),
           label: 'Contactos',
+        ),
+        const NavigationDestination(
+          selectedIcon: Icon(Icons.style_rounded),
+          icon: Icon(Icons.style_outlined),
+          label: 'Mazos',
         ),
       ],
     );
