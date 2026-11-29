@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:proyecto_app_pablo_casado/admins/location_admin.dart';
 import 'package:proyecto_app_pablo_casado/fb_objects/perfil.dart';
 
 void main() {
@@ -55,4 +59,65 @@ void main() {
       );
     },
   );
+
+  group('Geocodificación de Mesas MTG (Nominatim)', () {
+    setUpAll(() {
+      HttpOverrides.global = null;
+    });
+
+    test(
+      'buscarDirecciones y obtenerDireccionDesdeCoordenadas parsean Nominatim correctamente',
+      () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+
+        server.listen((HttpRequest req) async {
+          if (req.uri.path == '/search') {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.contentType = ContentType.json
+              ..write(
+                jsonEncode(<Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'lat': '40.4255',
+                    'lon': '-3.7021',
+                    'display_name': 'Calle de la Palma, 12, Madrid, España',
+                  },
+                ]),
+              );
+          } else if (req.uri.path == '/reverse') {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.contentType = ContentType.json
+              ..write(
+                jsonEncode(<String, dynamic>{
+                  'display_name': 'Puerta del Sol, Madrid, España',
+                }),
+              );
+          } else {
+            req.response.statusCode = HttpStatus.notFound;
+          }
+          await req.response.close();
+        });
+
+        final admin = LocationAdmin();
+        final baseUrl = 'http://127.0.0.1:${server.port}';
+
+        final resultados = await admin.buscarDirecciones(
+          'Calle de la Palma Madrid',
+          baseUrl: baseUrl,
+        );
+        expect(resultados, hasLength(1));
+        expect(resultados.first.direccionLegible, contains('Palma'));
+        expect(resultados.first.posicion.latitude, closeTo(40.4255, 0.0001));
+        expect(resultados.first.posicion.longitude, closeTo(-3.7021, 0.0001));
+
+        final reversa = await admin.obtenerDireccionDesdeCoordenadas(
+          const GeoPoint(40.4168, -3.7038),
+          baseUrl: baseUrl,
+        );
+        expect(reversa, 'Puerta del Sol, Madrid, España');
+      },
+    );
+  });
 }

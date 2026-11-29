@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'data/data_holder.dart';
 import 'firebase_options.dart'; // Opciones de configuración generadas por FlutterFire CLI
 import 'ins_lib/theme/app_theme.dart';
+import 'ins_lib/widgets/selector_ubicacion_mapa.dart';
 import 'views/catalogo_scryfall_view.dart';
 import 'views/chat_partida_view.dart';
 import 'views/chat_screen.dart';
@@ -109,6 +110,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/mazos': (context) => const MazosView(),
         '/catalogo_scryfall': (context) => const CatalogoScryfallView(),
         '/mazo_scryfall': (context) => const DetalleMazoScryfallView(),
+        '/seleccionar_ubicacion': (context) => const SelectorUbicacionMapa(),
       },
     );
   }

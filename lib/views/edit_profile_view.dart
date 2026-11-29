@@ -381,9 +381,8 @@ class _EditProfileViewState extends State<EditProfileView> {
   void _mostrarModalCrearPartida() {
     final formKey = GlobalKey<FormState>();
     final tituloCtrl = TextEditingController();
-    final ubicacionCtrl = TextEditingController(
-      text: 'Padis Comics & Games (Madrid)',
-    );
+    final ubicacionCtrl = TextEditingController();
+    final direccionMesaCtrl = TextEditingController();
     final descCtrl = TextEditingController();
 
     String formato = 'Commander';
@@ -393,10 +392,14 @@ class _EditProfileViewState extends State<EditProfileView> {
     );
     bool esTorneo = false;
     bool guardando = false;
+    bool buscandoDireccion = false;
+    String? errorUbicacion;
+    List<UbicacionGeocodificada> sugerenciasDir = <UbicacionGeocodificada>[];
 
     final miPerfil = DataHolder.instance.perfilUsuario;
-    GeoPoint puntoPosicion =
-        miPerfil.posicion ?? const GeoPoint(40.4284, -3.7025);
+    // La ubicación de la mesa es independiente de la dirección del perfil:
+    // debe fijarse explícitamente por dirección, mapa o botón "Usar mi ubicación".
+    GeoPoint? posicionMesa;
 
     showModalBottomSheet(
       context: context,
@@ -584,11 +587,12 @@ class _EditProfileViewState extends State<EditProfileView> {
                       ),
                       const SizedBox(height: 12),
 
-                      // Ubicación / Tienda
+                      // Nombre del lugar / tienda
                       TextFormField(
                         controller: ubicacionCtrl,
                         decoration: InputDecoration(
-                          labelText: 'Tienda, ludoteca o lugar',
+                          labelText: 'Nombre de la tienda, ludoteca o lugar',
+                          hintText: 'Ej. Padis Comics, Parque Europa...',
                           prefixIcon: const Icon(Icons.storefront_outlined),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(
@@ -597,8 +601,329 @@ class _EditProfileViewState extends State<EditProfileView> {
                           ),
                         ),
                         validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Ingresa el lugar'
+                            ? 'Ingresa el nombre del lugar'
                             : null,
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Ubicación de la mesa en el mapa (independiente del perfil)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColores.suave,
+                          borderRadius: BorderRadius.circular(AppRadios.campo),
+                          border: Border.all(
+                            color: errorUbicacion != null
+                                ? AppColores.error
+                                : (posicionMesa != null
+                                      ? MtgColores.verde
+                                      : AppColores.divisor),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.map_outlined,
+                                  size: 18,
+                                  color: AppColores.principal,
+                                ),
+                                SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Ubicación de la mesa (para el mapa)',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColores.texto,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Independiente de tu dirección de perfil. Busca una dirección o márcala en el mapa.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColores.textoSecundario,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: direccionMesaCtrl,
+                                    textInputAction: TextInputAction.search,
+                                    decoration: InputDecoration(
+                                      labelText: 'Dirección de la mesa',
+                                      hintText: 'Calle, número, ciudad...',
+                                      isDense: true,
+                                      filled: true,
+                                      fillColor: AppColores.tarjeta,
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                FilledButton(
+                                  onPressed: buscandoDireccion
+                                      ? null
+                                      : () async {
+                                          final q = direccionMesaCtrl.text
+                                              .trim();
+                                          if (q.length < 3) {
+                                            setModalState(() {
+                                              errorUbicacion =
+                                                  'Escribe al menos 3 caracteres para buscar la dirección.';
+                                            });
+                                            return;
+                                          }
+                                          setModalState(() {
+                                            buscandoDireccion = true;
+                                            errorUbicacion = null;
+                                            sugerenciasDir =
+                                                <UbicacionGeocodificada>[];
+                                          });
+                                          final res = await DataHolder
+                                              .instance
+                                              .locationAdmin
+                                              .buscarDirecciones(q);
+                                          if (!modalCtx.mounted) return;
+                                          setModalState(() {
+                                            buscandoDireccion = false;
+                                            if (res.isEmpty) {
+                                              errorUbicacion =
+                                                  'Dirección no encontrada. Prueba con ciudad o elige en el mapa.';
+                                            } else if (res.length == 1) {
+                                              posicionMesa = res.first.posicion;
+                                              direccionMesaCtrl.text =
+                                                  res.first.direccionLegible;
+                                              sugerenciasDir =
+                                                  <UbicacionGeocodificada>[];
+                                            } else {
+                                              sugerenciasDir = res;
+                                            }
+                                          });
+                                        },
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColores.oscuro,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 12,
+                                    ),
+                                  ),
+                                  child: buscandoDireccion
+                                      ? const SizedBox(
+                                          width: 15,
+                                          height: 15,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Text('Buscar'),
+                                ),
+                              ],
+                            ),
+                            if (sugerenciasDir.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Container(
+                                constraints: const BoxConstraints(
+                                  maxHeight: 140,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColores.tarjeta,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppColores.divisor),
+                                ),
+                                child: ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: sugerenciasDir.length,
+                                  separatorBuilder: (_, _) => const Divider(
+                                    height: 1,
+                                    color: AppColores.divisor,
+                                  ),
+                                  itemBuilder: (_, idx) {
+                                    final item = sugerenciasDir[idx];
+                                    return ListTile(
+                                      dense: true,
+                                      visualDensity: VisualDensity.compact,
+                                      leading: const Icon(
+                                        Icons.place_outlined,
+                                        size: 18,
+                                        color: AppColores.principal,
+                                      ),
+                                      title: Text(
+                                        item.direccionLegible,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                      onTap: () {
+                                        setModalState(() {
+                                          posicionMesa = item.posicion;
+                                          direccionMesaCtrl.text =
+                                              item.direccionLegible;
+                                          sugerenciasDir =
+                                              <UbicacionGeocodificada>[];
+                                          errorUbicacion = null;
+                                        });
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () async {
+                                    final resultado =
+                                        await Navigator.pushNamed(
+                                          modalCtx,
+                                          '/seleccionar_ubicacion',
+                                          arguments: <String, dynamic>{
+                                            'posicionInicial': posicionMesa,
+                                            'direccionInicial':
+                                                direccionMesaCtrl.text,
+                                          },
+                                        );
+                                    final elegida =
+                                        resultado is UbicacionGeocodificada
+                                        ? resultado
+                                        : null;
+                                    if (elegida != null && modalCtx.mounted) {
+                                      setModalState(() {
+                                        posicionMesa = elegida.posicion;
+                                        direccionMesaCtrl.text =
+                                            elegida.direccionLegible;
+                                        sugerenciasDir =
+                                            <UbicacionGeocodificada>[];
+                                        errorUbicacion = null;
+                                      });
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.add_location_alt_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text(
+                                    'Elegir en el mapa',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                ActionChip(
+                                  avatar: const Icon(
+                                    Icons.my_location_rounded,
+                                    size: 15,
+                                  ),
+                                  label: const Text(
+                                    'Usar mi ubicación actual',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
+                                  onPressed: () async {
+                                    final posPerfil = miPerfil.posicion;
+                                    if (posPerfil != null) {
+                                      setModalState(() {
+                                        posicionMesa = posPerfil;
+                                        errorUbicacion = null;
+                                        sugerenciasDir =
+                                            <UbicacionGeocodificada>[];
+                                      });
+                                      final dir = await DataHolder
+                                          .instance
+                                          .locationAdmin
+                                          .obtenerDireccionDesdeCoordenadas(
+                                            posPerfil,
+                                          );
+                                      if (dir != null && modalCtx.mounted) {
+                                        setModalState(() {
+                                          direccionMesaCtrl.text = dir;
+                                        });
+                                      }
+                                    } else {
+                                      final resGps = await DataHolder
+                                          .instance
+                                          .locationAdmin
+                                          .obtenerPosicionActual();
+                                      if (!modalCtx.mounted) return;
+                                      if (resGps.isSuccess &&
+                                          resGps.geoPoint != null) {
+                                        final p = resGps.geoPoint!;
+                                        setModalState(() {
+                                          posicionMesa = p;
+                                          errorUbicacion = null;
+                                        });
+                                        final dir = await DataHolder
+                                            .instance
+                                            .locationAdmin
+                                            .obtenerDireccionDesdeCoordenadas(
+                                              p,
+                                            );
+                                        if (dir != null && modalCtx.mounted) {
+                                          setModalState(() {
+                                            direccionMesaCtrl.text = dir;
+                                          });
+                                        }
+                                      } else {
+                                        setModalState(() {
+                                          errorUbicacion =
+                                              resGps.mensaje ??
+                                              'No se pudo obtener tu GPS. Usa el mapa o escribe una dirección.';
+                                        });
+                                      }
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            if (posicionMesa != null)
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 15,
+                                    color: MtgColores.verde,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      'Ubicación fijada (${posicionMesa!.latitude.toStringAsFixed(4)}, ${posicionMesa!.longitude.toStringAsFixed(4)})',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: MtgColores.verde,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else
+                              Text(
+                                errorUbicacion ??
+                                    'Obligatorio: fija la ubicación en el mapa o busca una dirección.',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: errorUbicacion != null
+                                      ? AppColores.error
+                                      : AppColores.textoSecundario,
+                                  fontWeight: errorUbicacion != null
+                                      ? FontWeight.w600
+                                      : FontWeight.normal,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 12),
 
@@ -713,6 +1038,13 @@ class _EditProfileViewState extends State<EditProfileView> {
                             ? null
                             : () async {
                                 if (!formKey.currentState!.validate()) return;
+                                if (posicionMesa == null) {
+                                  setModalState(() {
+                                    errorUbicacion =
+                                        'Debes seleccionar la ubicación de la mesa en el mapa o buscar una dirección.';
+                                  });
+                                  return;
+                                }
                                 setModalState(() => guardando = true);
 
                                 try {
@@ -742,7 +1074,11 @@ class _EditProfileViewState extends State<EditProfileView> {
                                     creadorUID: miUid,
                                     creadorNombre: miNombre,
                                     ubicacionNombre: ubicacionCtrl.text.trim(),
-                                    posicion: puntoPosicion,
+                                    direccion:
+                                        direccionMesaCtrl.text.trim().isNotEmpty
+                                        ? direccionMesaCtrl.text.trim()
+                                        : null,
+                                    posicion: posicionMesa!,
                                     jugadoresUIDs: [
                                       miUid,
                                     ], // El creador se une automáticamente
@@ -1050,6 +1386,31 @@ class _EditProfileViewState extends State<EditProfileView> {
                 ),
               ],
             ),
+            if (partida.direccion != null &&
+                partida.direccion!.trim().isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.place_outlined,
+                    size: 14,
+                    color: AppColores.textoSecundario,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      partida.direccion!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColores.textoSecundario,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 4),
 
             // Fecha y hora
@@ -1061,15 +1422,19 @@ class _EditProfileViewState extends State<EditProfileView> {
                   color: AppColores.oscuro,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  fechaStr,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColores.textoSecundario,
-                    fontWeight: FontWeight.w500,
+                Expanded(
+                  child: Text(
+                    fechaStr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColores.textoSecundario,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 // Plazas
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -1120,8 +1485,11 @@ class _EditProfileViewState extends State<EditProfileView> {
             const Divider(height: 1, color: AppColores.divisor),
             const SizedBox(height: 10),
 
-            // Fila de acciones: Unirme / Salir / Chatear / Borrar
-            Row(
+            // Fila de acciones: Unirme / Salir / Chatear / Borrar (Wrap para evitar overflow)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 // Botón principal: Unirme / Salir
                 if (yoEstoyApuntado)
@@ -1131,7 +1499,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                       foregroundColor: Colors.orange.shade800,
                       side: BorderSide(color: Colors.orange.shade400),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
+                        horizontal: 10,
                         vertical: 6,
                       ),
                     ),
@@ -1163,8 +1531,6 @@ class _EditProfileViewState extends State<EditProfileView> {
                     label: const Text('Unirme'),
                   ),
 
-                const SizedBox(width: 6),
-
                 // Botón: Chat grupal de la Mesa
                 OutlinedButton.icon(
                   onPressed: () {
@@ -1190,8 +1556,6 @@ class _EditProfileViewState extends State<EditProfileView> {
                     style: TextStyle(fontSize: 12),
                   ),
                 ),
-
-                const SizedBox(width: 6),
 
                 // Botón: Chat privado 1 a 1 con el Organizador
                 IconButton.outlined(
@@ -1219,8 +1583,6 @@ class _EditProfileViewState extends State<EditProfileView> {
                     side: const BorderSide(color: AppColores.divisor),
                   ),
                 ),
-
-                const Spacer(),
 
                 // Si soy el creador, botón para eliminar
                 if (yoSoyCreador)

@@ -35,6 +35,9 @@ class Partida {
   /// Nombre o descripción del lugar (ej. "Tienda El Duende", "Parque Europa").
   final String ubicacionNombre;
 
+  /// Dirección postal o legible de la mesa (separada del nombre corto y del perfil).
+  final String? direccion;
+
   /// Coordenadas geográficas exactas de la mesa (GeoPoint).
   final GeoPoint posicion;
 
@@ -57,6 +60,7 @@ class Partida {
     required this.jugadoresUIDs,
     required this.fechaHora,
     required this.ubicacionNombre,
+    this.direccion,
     required this.posicion,
     this.esTorneo = false,
     this.estado = 'abierta',
@@ -91,6 +95,7 @@ class Partida {
       fechaHora: (data?['fechaHora'] as Timestamp?) ?? Timestamp.now(),
       ubicacionNombre:
           (data?['ubicacionNombre'] as String?) ?? 'Ubicación acordada',
+      direccion: data?['direccion'] as String?,
       posicion:
           (data?['posicion'] as GeoPoint?) ?? const GeoPoint(40.4168, -3.7038),
       esTorneo: (data?['esTorneo'] as bool?) ?? false,
@@ -110,6 +115,7 @@ class Partida {
     List<String>? jugadoresUIDs,
     Timestamp? fechaHora,
     String? ubicacionNombre,
+    String? direccion,
     GeoPoint? posicion,
     bool? esTorneo,
     String? estado,
@@ -125,6 +131,7 @@ class Partida {
       jugadoresUIDs: jugadoresUIDs ?? this.jugadoresUIDs,
       fechaHora: fechaHora ?? this.fechaHora,
       ubicacionNombre: ubicacionNombre ?? this.ubicacionNombre,
+      direccion: direccion ?? this.direccion,
       posicion: posicion ?? this.posicion,
       esTorneo: esTorneo ?? this.esTorneo,
       estado: estado ?? this.estado,
@@ -143,6 +150,8 @@ class Partida {
       "jugadoresUIDs": jugadoresUIDs,
       "fechaHora": fechaHora,
       "ubicacionNombre": ubicacionNombre,
+      if (direccion != null && direccion!.trim().isNotEmpty)
+        "direccion": direccion!.trim(),
       "posicion": posicion,
       "esTorneo": esTorneo,
       "estado": estado,

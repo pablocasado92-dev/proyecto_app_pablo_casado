@@ -449,7 +449,12 @@ class _MapaViewState extends State<MapaView> {
                     color: AppColores.principal,
                   ),
                   title: Text(partida.ubicacionNombre),
-                  subtitle: Text('Organiza: ${partida.creadorNombre}'),
+                  subtitle: Text(
+                    partida.direccion != null &&
+                            partida.direccion!.trim().isNotEmpty
+                        ? '${partida.direccion!}\nOrganiza: ${partida.creadorNombre}'
+                        : 'Organiza: ${partida.creadorNombre}',
+                  ),
                 ),
                 ListTile(
                   dense: true,

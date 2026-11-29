@@ -158,47 +158,48 @@ class QueriesAdmin {
     }
   }
 
-  /// Permite a un jugador unirse a una mesa abierta si hay plazas disponibles
+  /// Permite a un jugador unirse a una mesa abierta de forma atómica
+  /// mediante `runTransaction` y referencia tipada `_partidasRef`.
   Future<bool> unirseAPartida({
     required String partidaId,
     required String userUid,
   }) async {
     try {
-      final docRef = db.collection("Partidas").doc(partidaId);
-      final snapshot = await docRef.get();
-      if (!snapshot.exists) return false;
+      final docRef = _partidasRef.doc(partidaId);
+      return await db.runTransaction<bool>((tx) async {
+        final snapshot = await tx.get(docRef);
+        if (!snapshot.exists) return false;
 
-      final data = snapshot.data();
-      final List<dynamic> jugadores = data?['jugadoresUIDs'] ?? [];
-      final int maxJugadores = (data?['maxJugadores'] as num?)?.toInt() ?? 4;
+        final partida = snapshot.data();
+        if (partida == null) return false;
+        if (partida.jugadoresUIDs.contains(userUid)) return true; // Ya apuntado
+        if (partida.estaLlena) return false; // Mesa llena
 
-      if (jugadores.contains(userUid)) return true; // Ya apuntado
-      if (jugadores.length >= maxJugadores) return false; // Mesa llena
-
-      await docRef.update({
-        "jugadoresUIDs": FieldValue.arrayUnion([userUid]),
+        tx.update(docRef, {
+          "jugadoresUIDs": FieldValue.arrayUnion([userUid]),
+        });
+        return true;
       });
-      return true;
     } catch (e) {
-      debugPrint("Error al unirse a la partida: $e");
-      return false;
+      debugPrint("Error en transacción al unirse a la partida: $e");
+      rethrow;
     }
   }
 
-  /// Permite a un jugador desapuntarse de una mesa
+  /// Permite a un jugador desapuntarse de una mesa usando `_partidasRef` tipada
   Future<bool> abandonarPartida({
     required String partidaId,
     required String userUid,
   }) async {
     try {
-      final docRef = db.collection("Partidas").doc(partidaId);
+      final docRef = _partidasRef.doc(partidaId);
       await docRef.update({
         "jugadoresUIDs": FieldValue.arrayRemove([userUid]),
       });
       return true;
     } catch (e) {
       debugPrint("Error al abandonar partida: $e");
-      return false;
+      rethrow;
     }
   }
 
@@ -210,9 +211,9 @@ class QueriesAdmin {
     await docRef.set(partida, SetOptions(merge: true));
   }
 
-  /// Elimina una partida de Firestore
+  /// Elimina una partida de Firestore usando `_partidasRef` tipada
   Future<void> eliminarPartida(String partidaId) async {
-    await db.collection("Partidas").doc(partidaId).delete();
+    await _partidasRef.doc(partidaId).delete();
   }
 
   // ==========================================================================

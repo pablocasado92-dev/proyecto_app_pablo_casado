@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 
 import '../fb_objects/partida.dart';
 import '../fb_objects/perfil.dart';
@@ -39,6 +41,18 @@ class LocationResult {
   GeoPoint? get geoPoint => position != null
       ? GeoPoint(position!.latitude, position!.longitude)
       : null;
+}
+
+/// Resultado geocodificado (dirección legible + coordenadas GeoPoint)
+/// obtenido mediante OpenStreetMap Nominatim sin clave API.
+class UbicacionGeocodificada {
+  final String direccionLegible;
+  final GeoPoint posicion;
+
+  const UbicacionGeocodificada({
+    required this.direccionLegible,
+    required this.posicion,
+  });
 }
 
 /// ============================================================================
@@ -531,6 +545,106 @@ class LocationAdmin {
         LocationResultStatus.error,
         "Error inesperado al obtener la ubicación: $e",
       );
+    }
+  }
+
+  /// Cabeceras exigidas por la política de uso de OpenStreetMap Nominatim
+  Map<String, String> get _cabecerasNominatim => {
+    'Accept': 'application/json',
+    'Accept-Language': 'es,en;q=0.8',
+    if (!kIsWeb) 'User-Agent': 'ProyectoAppPabloCasadoMTG/1.0.0',
+  };
+
+  /// Convierte una dirección o lugar escrito por el usuario en coordenadas
+  /// usando OpenStreetMap Nominatim (gratuito, sin clave API).
+  Future<List<UbicacionGeocodificada>> buscarDirecciones(
+    String consulta, {
+    http.Client? client,
+    String baseUrl = 'https://nominatim.openstreetmap.org',
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    final texto = consulta.trim();
+    if (texto.length < 3) return const <UbicacionGeocodificada>[];
+
+    final uri = Uri.parse('$baseUrl/search').replace(
+      queryParameters: {
+        'q': texto,
+        'format': 'json',
+        'limit': '5',
+        'addressdetails': '1',
+      },
+    );
+
+    final httpClient = client ?? http.Client();
+    final debeCerrar = client == null;
+    try {
+      final response = await httpClient
+          .get(uri, headers: _cabecerasNominatim)
+          .timeout(timeout);
+
+      if (response.statusCode != 200) return const <UbicacionGeocodificada>[];
+
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! List) return const <UbicacionGeocodificada>[];
+
+      final resultados = <UbicacionGeocodificada>[];
+      for (final item in decoded) {
+        if (item is! Map<String, dynamic>) continue;
+        final lat = double.tryParse(item['lat']?.toString() ?? '');
+        final lon = double.tryParse(item['lon']?.toString() ?? '');
+        final nombre = (item['display_name'] as String?)?.trim() ?? '';
+        if (lat != null && lon != null && nombre.isNotEmpty) {
+          resultados.add(
+            UbicacionGeocodificada(
+              direccionLegible: nombre,
+              posicion: GeoPoint(lat, lon),
+            ),
+          );
+        }
+      }
+      return resultados;
+    } catch (e) {
+      debugPrint('LocationAdmin.buscarDirecciones error: $e');
+      return const <UbicacionGeocodificada>[];
+    } finally {
+      if (debeCerrar) httpClient.close();
+    }
+  }
+
+  /// Geocodificación inversa: obtiene una dirección legible aproximada
+  /// para un punto seleccionado en el mapa.
+  Future<String?> obtenerDireccionDesdeCoordenadas(
+    GeoPoint punto, {
+    http.Client? client,
+    String baseUrl = 'https://nominatim.openstreetmap.org',
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    final uri = Uri.parse('$baseUrl/reverse').replace(
+      queryParameters: {
+        'lat': punto.latitude.toString(),
+        'lon': punto.longitude.toString(),
+        'format': 'json',
+      },
+    );
+
+    final httpClient = client ?? http.Client();
+    final debeCerrar = client == null;
+    try {
+      final response = await httpClient
+          .get(uri, headers: _cabecerasNominatim)
+          .timeout(timeout);
+
+      if (response.statusCode != 200) return null;
+
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic>) return null;
+      final nombre = (decoded['display_name'] as String?)?.trim();
+      return (nombre != null && nombre.isNotEmpty) ? nombre : null;
+    } catch (e) {
+      debugPrint('LocationAdmin.obtenerDireccionDesdeCoordenadas error: $e');
+      return null;
+    } finally {
+      if (debeCerrar) httpClient.close();
     }
   }
 }

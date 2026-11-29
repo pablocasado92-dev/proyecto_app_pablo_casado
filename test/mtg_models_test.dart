@@ -46,6 +46,13 @@ void main() {
       expect(map['titulo'], 'Mesa Commander 4P');
       expect(map['maxJugadores'], 4);
       expect(map['jugadoresUIDs'], ['urza', 'mishra']);
+      expect(map.containsKey('direccion'), isFalse);
+
+      final conDir = partida.copyWith(
+        direccion: 'Calle de la Palma 12, Madrid',
+      );
+      expect(conDir.direccion, 'Calle de la Palma 12, Madrid');
+      expect(conDir.toFirestore()['direccion'], 'Calle de la Palma 12, Madrid');
     });
 
     test('Mazo - Conteo de cartas en formato texto Moxfield / MTGGoldfish', () {

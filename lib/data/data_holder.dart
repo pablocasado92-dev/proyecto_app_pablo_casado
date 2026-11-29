@@ -145,6 +145,14 @@ class DataHolder {
     return clean;
   }
 
+  /// Referencia tipada con `.withConverter<Perfil>` para lecturas seguras de perfiles
+  CollectionReference<Perfil> get _perfilesRef => db
+      .collection("Perfiles")
+      .withConverter<Perfil>(
+        fromFirestore: Perfil.fromFirestore,
+        toFirestore: (Perfil p, _) => p.toFirestore(),
+      );
+
   /// Obtiene el correo electrónico asociado a un UID consultando la colección "Perfiles"
   Future<String> getEmailByUid(String? uid) async {
     if (uid == null || uid.isEmpty) return 'Anónimo';
@@ -157,13 +165,12 @@ class DataHolder {
     }
 
     try {
-      final doc = await db.collection("Perfiles").doc(uid).get();
-      if (doc.exists && doc.data() != null) {
-        final data = doc.data()!;
-        final String emailEncontrado =
-            (data['email'] as String? ?? '').isNotEmpty
-            ? data['email'] as String
-            : (data['name'] as String? ?? uid);
+      final doc = await _perfilesRef.doc(uid).get();
+      final perfil = doc.data();
+      if (doc.exists && perfil != null) {
+        final String emailEncontrado = (perfil.email ?? '').isNotEmpty
+            ? perfil.email!
+            : (perfil.name ?? uid);
         _userEmailCache[uid] = emailEncontrado;
         if (emailEncontrado.contains('@')) {
           _emailToUidCache[emailEncontrado.trim().toLowerCase()] = uid;
@@ -188,15 +195,14 @@ class DataHolder {
 
     try {
       if (uid.contains('@')) {
-        // Buscar perfil por correo electrónico en Firestore
-        final query = await db
-            .collection("Perfiles")
+        // Buscar perfil por correo electrónico en Firestore con conversor tipado
+        final query = await _perfilesRef
             .where("email", isEqualTo: uid.trim().toLowerCase())
             .get();
 
-        if (query.docs.isNotEmpty && query.docs.first.data()['name'] != null) {
-          final String nombre = query.docs.first.data()['name'] as String;
-          if (nombre.isNotEmpty) {
+        if (query.docs.isNotEmpty) {
+          final String? nombre = query.docs.first.data().name;
+          if (nombre != null && nombre.isNotEmpty) {
             _userNameCache[uid] = nombre;
             return nombre;
           }
@@ -205,13 +211,12 @@ class DataHolder {
         return uid;
       }
 
-      final doc = await db.collection("Perfiles").doc(uid).get();
-      if (doc.exists && doc.data() != null) {
-        final data = doc.data()!;
-        final String nombreEncontrado =
-            (data['name'] as String? ?? '').isNotEmpty
-            ? data['name'] as String
-            : (data['email'] as String? ?? uid);
+      final doc = await _perfilesRef.doc(uid).get();
+      final perfil = doc.data();
+      if (doc.exists && perfil != null) {
+        final String nombreEncontrado = (perfil.name ?? '').isNotEmpty
+            ? perfil.name!
+            : (perfil.email ?? uid);
         _userNameCache[uid] = nombreEncontrado;
         return nombreEncontrado;
       }
