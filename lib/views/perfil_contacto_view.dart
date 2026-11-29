@@ -263,7 +263,9 @@ class _PerfilContactoViewState extends State<PerfilContactoView> {
     if (perfil.avatarBase64 != null && perfil.avatarBase64!.isNotEmpty) {
       try {
         return MemoryImage(base64Decode(perfil.avatarBase64!));
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error decodificando avatarBase64 de ${perfil.uid}: $e');
+      }
     }
     if (perfil.urlAvatar != null && perfil.urlAvatar!.isNotEmpty) {
       return NetworkImage(perfil.urlAvatar!);
@@ -291,7 +293,7 @@ class _PerfilContactoViewState extends State<PerfilContactoView> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: perfil.conectado
+                      color: perfil.estaEnLinea
                           ? MtgColores.verde
                           : AppColores.principal,
                       width: 2.5,
@@ -317,7 +319,7 @@ class _PerfilContactoViewState extends State<PerfilContactoView> {
                     width: 16,
                     height: 16,
                     decoration: BoxDecoration(
-                      color: perfil.conectado ? MtgColores.verde : Colors.grey,
+                      color: perfil.estaEnLinea ? MtgColores.verde : Colors.grey,
                       shape: BoxShape.circle,
                       border: Border.all(color: AppColores.tarjeta, width: 2.5),
                     ),
@@ -339,17 +341,17 @@ class _PerfilContactoViewState extends State<PerfilContactoView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(
-                color: perfil.conectado
+                color: perfil.estaEnLinea
                     ? MtgColores.verde.withValues(alpha: 0.16)
                     : AppColores.suave,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                perfil.conectado ? 'En línea' : 'Desconectado',
+                perfil.estaEnLinea ? 'En línea' : 'Desconectado',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: perfil.conectado
+                  color: perfil.estaEnLinea
                       ? MtgColores.verde
                       : AppColores.textoSecundario,
                 ),

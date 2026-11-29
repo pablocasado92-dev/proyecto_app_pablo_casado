@@ -493,8 +493,8 @@ class ScryfallAdmin {
             prioridad: PrioridadPeticionScryfall.fondo,
           );
         }
-      } catch (_) {
-        // Precarga silenciosa tolerante a desconexiones temporales
+      } catch (e) {
+        debugPrint('[ScryfallPrecarga] Error no crítico en precarga de $nombre: $e');
       }
     });
 

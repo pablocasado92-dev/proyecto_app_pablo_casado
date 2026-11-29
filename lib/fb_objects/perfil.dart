@@ -41,11 +41,26 @@ class Perfil {
   /// Indicar si es el primer inicio de sesión del usuario (para mostrar el Onboarding)
   bool primerLogin = true;
 
-  /// Indica si el usuario está actualmente conectado (En línea)
+  /// Indica si el usuario está actualmente conectado (bandera en Firestore)
   bool conectado = false;
 
   /// Fecha y hora de la última interacción / heartbeat del usuario en Firestore
   Timestamp? ultimaConexion;
+
+  /// Margen de caducidad de presencia (el heartbeat actualiza cada 2 minutos)
+  static const Duration ttlPresencia = Duration(minutes: 5);
+
+  /// Indica si el usuario está realmente en línea.
+  /// Para perfiles seedeados (`mock_user_*`) respeta la bandera de demo;
+  /// para perfiles reales exige que el último heartbeat esté dentro del TTL.
+  bool get estaEnLinea {
+    if (!conectado) return false;
+    if (uid.startsWith('mock_user_')) return true;
+    final ultima = ultimaConexion;
+    if (ultima == null) return false;
+    final diferencia = DateTime.now().difference(ultima.toDate());
+    return diferencia < ttlPresencia;
+  }
 
   /// BLOQUE 5: Coordenadas geográficas actuales del usuario (GeoPoint)
   GeoPoint? posicion;
