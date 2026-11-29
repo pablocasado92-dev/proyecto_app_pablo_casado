@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/data_holder.dart';
 import '../ins_lib/bot_bars/ins_bot_bar_style1.dart';
@@ -20,8 +21,13 @@ import '../ins_lib/theme/app_theme.dart';
 class _FichaContactoItem {
   final Perfil perfil;
   final Conversacion? conversacion;
+  final double? distanciaKm;
 
-  const _FichaContactoItem({required this.perfil, this.conversacion});
+  const _FichaContactoItem({
+    required this.perfil,
+    this.conversacion,
+    this.distanciaKm,
+  });
 }
 
 class ConversacionesView extends StatefulWidget {
@@ -37,14 +43,41 @@ class _ConversacionesViewState extends State<ConversacionesView> {
   bool _cargandoPerfiles = true;
   String? _errorPerfiles;
   List<Perfil> _perfilesComunidad = <Perfil>[];
-  String _filtroActivo = 'todos'; // 'todos' | 'chats' | 'online'
+  String _filtroActivo = 'anadidos'; // 'anadidos' | 'cerca'
+  static const double _radioProximidadKm = 25.0;
+  static const String _prefFiltroContactos = 'contactos_filtro_activo';
 
   @override
   void initState() {
     super.initState();
     DataHolder.instance.iBotBarIndex = 3;
     DataHolder.instance.sMessagesBadgeText = '';
+    _cargarFiltroPersistido();
     _inicializarContactos();
+  }
+
+  Future<void> _cargarFiltroPersistido() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final guardado = prefs.getString(_prefFiltroContactos);
+      if (guardado == 'anadidos' || guardado == 'cerca') {
+        if (mounted && guardado != _filtroActivo) {
+          setState(() => _filtroActivo = guardado!);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error leyendo preferencia de filtro de contactos: $e');
+    }
+  }
+
+  Future<void> _cambiarFiltro(String nuevoFiltro) async {
+    setState(() => _filtroActivo = nuevoFiltro);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefFiltroContactos, nuevoFiltro);
+    } catch (e) {
+      debugPrint('Error guardando preferencia de filtro de contactos: $e');
+    }
   }
 
   @override
@@ -118,6 +151,10 @@ class _ConversacionesViewState extends State<ConversacionesView> {
     final Set<String> clavesIncluidas = <String>{};
     final List<_FichaContactoItem> resultado = <_FichaContactoItem>[];
 
+    final GeoPoint miPos =
+        DataHolder.instance.perfilUsuario.posicion ??
+        const GeoPoint(40.4284, -3.7025);
+
     for (final perfil in _perfilesComunidad) {
       final uidKey = perfil.uid.trim().toLowerCase();
       final emailKey = (perfil.email ?? '').trim().toLowerCase();
@@ -130,7 +167,23 @@ class _ConversacionesViewState extends State<ConversacionesView> {
       if (uidKey.isNotEmpty) clavesIncluidas.add(uidKey);
       if (emailKey.isNotEmpty) clavesIncluidas.add(emailKey);
 
-      resultado.add(_FichaContactoItem(perfil: perfil, conversacion: conv));
+      double? distKm;
+      if (perfil.posicion != null) {
+        distKm = LocationAdmin.calcularDistanciaHaversine(
+          miPos.latitude,
+          miPos.longitude,
+          perfil.posicion!.latitude,
+          perfil.posicion!.longitude,
+        );
+      }
+
+      resultado.add(
+        _FichaContactoItem(
+          perfil: perfil,
+          conversacion: conv,
+          distanciaKm: distKm,
+        ),
+      );
     }
 
     // Añadir contactos con conversación activa cuyo documento aún no esté en la lista
@@ -152,13 +205,16 @@ class _ConversacionesViewState extends State<ConversacionesView> {
       );
     }
 
-    // Aplicar filtros de pestaña
+    // Aplicar filtros de pestaña:
+    // - 'anadidos': usuarios con los que ya se ha iniciado conversación
+    // - 'cerca': usuarios a menos de 25 km sin conversación iniciada (modo Descubrir)
     final filtrados = resultado.where((item) {
-      if (_filtroActivo == 'chats' && item.conversacion == null) {
-        return false;
-      }
-      if (_filtroActivo == 'online' && !item.perfil.conectado) {
-        return false;
+      if (_filtroActivo == 'anadidos') {
+        if (item.conversacion == null) return false;
+      } else {
+        if (item.conversacion != null) return false;
+        final d = item.distanciaKm;
+        if (d == null || d > _radioProximidadKm) return false;
       }
 
       final q = _busquedaController.text.trim().toLowerCase();
@@ -170,8 +226,17 @@ class _ConversacionesViewState extends State<ConversacionesView> {
       return nombre.contains(q) || email.contains(q) || formatos.contains(q);
     }).toList();
 
-    // Orden: 1º conversaciones activas (más reciente primero), 2º conectados, 3º alfabético
+    // Orden:
+    // - En 'anadidos': conversaciones más recientes primero
+    // - En 'cerca': menor distancia primero (desempate por estado en línea y nombre)
     filtrados.sort((a, b) {
+      if (_filtroActivo == 'cerca') {
+        final dA = a.distanciaKm ?? double.infinity;
+        final dB = b.distanciaKm ?? double.infinity;
+        final cmpDist = dA.compareTo(dB);
+        if (cmpDist != 0) return cmpDist;
+      }
+
       final aConv = a.conversacion;
       final bConv = b.conversacion;
       if (aConv != null && bConv != null) {
@@ -186,8 +251,8 @@ class _ConversacionesViewState extends State<ConversacionesView> {
       if (aConv != null) return -1;
       if (bConv != null) return 1;
 
-      if (a.perfil.conectado != b.perfil.conectado) {
-        return a.perfil.conectado ? -1 : 1;
+      if (a.perfil.estaEnLinea != b.perfil.estaEnLinea) {
+        return a.perfil.estaEnLinea ? -1 : 1;
       }
 
       final aNombre = (a.perfil.name ?? a.perfil.email ?? a.perfil.uid)
@@ -328,7 +393,9 @@ class _ConversacionesViewState extends State<ConversacionesView> {
     if (perfil.avatarBase64 != null && perfil.avatarBase64!.isNotEmpty) {
       try {
         return MemoryImage(base64Decode(perfil.avatarBase64!));
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error decodificando avatarBase64 de ${perfil.uid}: $e');
+      }
     }
     if (perfil.urlAvatar != null && perfil.urlAvatar!.isNotEmpty) {
       return NetworkImage(perfil.urlAvatar!);
@@ -392,7 +459,7 @@ class _ConversacionesViewState extends State<ConversacionesView> {
                           width: 12,
                           height: 12,
                           decoration: BoxDecoration(
-                            color: perfil.conectado
+                            color: perfil.estaEnLinea
                                 ? MtgColores.verde
                                 : Colors.grey,
                             shape: BoxShape.circle,
@@ -436,7 +503,35 @@ class _ConversacionesViewState extends State<ConversacionesView> {
                                       },
                                     ),
                             ),
-                            if (perfil.nivelJuego != null &&
+                            if (item.distanciaKm != null &&
+                                _filtroActivo == 'cerca') ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColores.suave,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: AppColores.principal.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  item.distanciaKm! < 1.0
+                                      ? 'A ${(item.distanciaKm! * 1000).round()} m'
+                                      : 'A ${item.distanciaKm!.toStringAsFixed(1)} km',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColores.oscuro,
+                                  ),
+                                ),
+                              ),
+                            ] else if (perfil.nivelJuego != null &&
                                 perfil.nivelJuego!.isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -498,7 +593,7 @@ class _ConversacionesViewState extends State<ConversacionesView> {
                           )
                         else
                           Text(
-                            perfil.conectado ? 'En línea' : 'Duelista MTG',
+                            perfil.estaEnLinea ? 'En línea' : 'Duelista MTG',
                             style: AppTextos.secundario,
                           ),
                       ],
@@ -571,6 +666,8 @@ class _ConversacionesViewState extends State<ConversacionesView> {
                     icon: const Icon(Icons.person_search_rounded, size: 17),
                     label: const Text(
                       'Ver perfil',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 13),
                     ),
                   ),
@@ -584,7 +681,10 @@ class _ConversacionesViewState extends State<ConversacionesView> {
                     ),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColores.oscuro,
-                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
                     ),
                     icon: const Icon(
                       Icons.chat_bubble_outline_rounded,
@@ -592,8 +692,10 @@ class _ConversacionesViewState extends State<ConversacionesView> {
                     ),
                     label: Text(
                       noLeidos > 0
-                          ? 'Conversación ($noLeidos)'
+                          ? 'Chat ($noLeidos)'
                           : 'Conversación',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13),
                     ),
                   ),
@@ -642,21 +744,19 @@ class _ConversacionesViewState extends State<ConversacionesView> {
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
+            runSpacing: 6,
             children: [
               ChoiceChip(
-                label: const Text('Todos'),
-                selected: _filtroActivo == 'todos',
-                onSelected: (_) => setState(() => _filtroActivo = 'todos'),
+                avatar: const Icon(Icons.people_alt_rounded, size: 16),
+                label: const Text('Contactos añadidos'),
+                selected: _filtroActivo == 'anadidos',
+                onSelected: (_) => _cambiarFiltro('anadidos'),
               ),
               ChoiceChip(
-                label: const Text('Con chat activo'),
-                selected: _filtroActivo == 'chats',
-                onSelected: (_) => setState(() => _filtroActivo = 'chats'),
-              ),
-              ChoiceChip(
-                label: const Text('En línea'),
-                selected: _filtroActivo == 'online',
-                onSelected: (_) => setState(() => _filtroActivo = 'online'),
+                avatar: const Icon(Icons.near_me_rounded, size: 16),
+                label: const Text('Gente cerca de mí (< 25 km)'),
+                selected: _filtroActivo == 'cerca',
+                onSelected: (_) => _cambiarFiltro('cerca'),
               ),
             ],
           ),
