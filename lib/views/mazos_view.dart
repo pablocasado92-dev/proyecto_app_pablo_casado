@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/data_holder.dart';
 import '../fb_objects/mazo.dart';
@@ -29,6 +30,8 @@ class _MazosViewState extends State<MazosView> {
   bool _cargando = true;
   String? _error;
   List<Mazo> _misMazos = [];
+  bool _vistaCuadricula = true;
+  static const String _prefVistaMazos = 'mazos_vista_cuadricula';
 
   static const List<String> _formatosDisponibles = [
     'Commander',
@@ -44,7 +47,31 @@ class _MazosViewState extends State<MazosView> {
   void initState() {
     super.initState();
     DataHolder.instance.iBotBarIndex = 4;
+    _cargarPreferenciaVista();
     _cargarMazos();
+  }
+
+  Future<void> _cargarPreferenciaVista() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final guardada = prefs.getBool(_prefVistaMazos);
+      if (guardada != null && mounted && guardada != _vistaCuadricula) {
+        setState(() => _vistaCuadricula = guardada);
+      }
+    } catch (e) {
+      debugPrint('Error leyendo preferencia de vista de mazos: $e');
+    }
+  }
+
+  Future<void> _alternarVista() async {
+    final nuevoValor = !_vistaCuadricula;
+    setState(() => _vistaCuadricula = nuevoValor);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefVistaMazos, nuevoValor);
+    } catch (e) {
+      debugPrint('Error guardando preferencia de vista de mazos: $e');
+    }
   }
 
   /// Carga puntual bajo demanda (get puntual para coste 0 en Firebase Blaze)
@@ -631,6 +658,17 @@ class _MazosViewState extends State<MazosView> {
         title: const Text('Biblioteca de Mazos MTG'),
         actions: [
           IconButton(
+            icon: Icon(
+              _vistaCuadricula
+                  ? Icons.view_list_rounded
+                  : Icons.grid_view_rounded,
+            ),
+            tooltip: _vistaCuadricula
+                ? 'Cambiar a vista en lista'
+                : 'Cambiar a vista en cuadrícula',
+            onPressed: _alternarVista,
+          ),
+          IconButton(
             icon: const Icon(Icons.travel_explore_rounded),
             tooltip: 'Catálogo Scryfall',
             onPressed: () =>
@@ -730,152 +768,290 @@ class _MazosViewState extends State<MazosView> {
                   ),
                 ),
               )
-            : ListView.builder(
-                padding: const EdgeInsets.all(16.0),
+            : _vistaCuadricula
+            ? GridView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 260,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 0.72,
+                ),
                 itemCount: _misMazos.length,
-                itemBuilder: (context, index) {
-                  final mazo = _misMazos[index];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: const BorderSide(color: AppColores.divisor),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ListTile(
-                          onTap: () => Navigator.pushNamed(
-                            context,
-                            '/mazo_scryfall',
-                            arguments: mazo,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          leading: MiniaturaCartaScryfall(mazo: mazo),
-                          title: Text(
-                            mazo.titulo,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 4),
-                              Wrap(
-                                spacing: 6,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColores.oscuro,
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      mazo.formato,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${mazo.numCartas} cartas',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColores.textoSecundario,
-                                    ),
-                                  ),
-                                  if (mazo.colores.isNotEmpty)
-                                    WubrgBadgeBar(
-                                      colores: mazo.colores,
-                                      tamano: 16.0,
-                                    ),
-                                ],
-                              ),
-                              if (mazo.comandante != null &&
-                                  mazo.comandante!.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Comandante: ${mazo.comandante}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontStyle: FontStyle.italic,
-                                    color: AppColores.texto,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.edit_outlined,
-                                  color: AppColores.oscuro,
-                                ),
-                                tooltip: 'Editar',
-                                constraints: const BoxConstraints(
-                                  minWidth: 44,
-                                  minHeight: 44,
-                                ),
-                                onPressed: () => _mostrarModalEditorMazo(
-                                  mazoExistente: mazo,
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: Colors.redAccent,
-                                ),
-                                tooltip: 'Eliminar',
-                                constraints: const BoxConstraints(
-                                  minWidth: 44,
-                                  minHeight: 44,
-                                ),
-                                onPressed: () => _confirmarEliminarMazo(mazo),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                          child: OutlinedButton.icon(
-                            onPressed: () => Navigator.pushNamed(
-                              context,
-                              '/mazo_scryfall',
-                              arguments: mazo,
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColores.principal,
-                              side: const BorderSide(
-                                color: AppColores.principal,
-                              ),
-                              backgroundColor: AppColores.suave,
-                            ),
-                            icon: const Icon(
-                              Icons.burst_mode_rounded,
-                              size: 18,
-                            ),
-                            label: const Text('Ver mazo con Scryfall (imágenes)'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                itemBuilder: (context, index) =>
+                    _buildTarjetaMazoGrid(_misMazos[index]),
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                itemCount: _misMazos.length,
+                itemBuilder: (context, index) =>
+                    _buildTarjetaMazoLista(_misMazos[index]),
               ),
+      ),
+    );
+  }
+
+  Widget _buildTarjetaMazoGrid(Mazo mazo) {
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 2,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColores.divisor),
+      ),
+      child: InkWell(
+        onTap: () =>
+            Navigator.pushNamed(context, '/mazo_scryfall', arguments: mazo),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  MiniaturaCartaScryfall(
+                    mazo: mazo,
+                    ancho: double.infinity,
+                    alto: double.infinity,
+                  ),
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColores.oscuro.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        mazo.formato,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 6,
+                    right: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.78),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${mazo.numCartas} cartas',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    mazo.titulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                      color: AppColores.texto,
+                    ),
+                  ),
+                  if (mazo.comandante != null &&
+                      mazo.comandante!.trim().isNotEmpty)
+                    Text(
+                      mazo.comandante!.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        color: AppColores.textoSecundario,
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: mazo.colores.isNotEmpty
+                            ? WubrgBadgeBar(colores: mazo.colores, tamano: 13.0)
+                            : const SizedBox.shrink(),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.edit_outlined,
+                          size: 18,
+                          color: AppColores.oscuro,
+                        ),
+                        tooltip: 'Editar',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        onPressed: () =>
+                            _mostrarModalEditorMazo(mazoExistente: mazo),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                          color: Colors.redAccent,
+                        ),
+                        tooltip: 'Eliminar',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        onPressed: () => _confirmarEliminarMazo(mazo),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTarjetaMazoLista(Mazo mazo) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColores.divisor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            onTap: () =>
+                Navigator.pushNamed(context, '/mazo_scryfall', arguments: mazo),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 8,
+            ),
+            leading: MiniaturaCartaScryfall(mazo: mazo),
+            title: Text(
+              mazo.titulo,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColores.oscuro,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        mazo.formato,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${mazo.numCartas} cartas',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColores.textoSecundario,
+                      ),
+                    ),
+                    if (mazo.colores.isNotEmpty)
+                      WubrgBadgeBar(colores: mazo.colores, tamano: 16.0),
+                  ],
+                ),
+                if (mazo.comandante != null && mazo.comandante!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Comandante: ${mazo.comandante}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
+                      color: AppColores.texto,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, color: AppColores.oscuro),
+                  tooltip: 'Editar',
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: () => _mostrarModalEditorMazo(mazoExistente: mazo),
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.redAccent,
+                  ),
+                  tooltip: 'Eliminar',
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: () => _confirmarEliminarMazo(mazo),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.pushNamed(
+                context,
+                '/mazo_scryfall',
+                arguments: mazo,
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColores.principal,
+                side: const BorderSide(color: AppColores.principal),
+                backgroundColor: AppColores.suave,
+              ),
+              icon: const Icon(Icons.burst_mode_rounded, size: 18),
+              label: const Text('Ver mazo con Scryfall (imágenes)'),
+            ),
+          ),
+        ],
       ),
     );
   }
