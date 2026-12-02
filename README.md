@@ -1,6 +1,9 @@
-# proyecto_app_pablo_casado — Entrega PMDM
+# proyecto_app_pablo_casado — Entrega PMDM / AD / PSP (App MTG)
 
-Aplicación multiplataforma (**Android y Web**) desarrollada en **Flutter** e integrada con **Google Firebase (Authentication, Cloud Firestore y Storage)** para el módulo de **Programación Multimedia y Dispositivos Móviles (PMDM - 2º DAM)**.
+Aplicación multiplataforma (**Android y Web**) desarrollada en **Flutter** e integrada con **Google Firebase (Authentication, Cloud Firestore, Storage y Hosting)** para la comunidad de **Magic: The Gathering (MTG)** en los módulos de **2º DAM (0489 PMDM · 0486 AD · 0490 PSP)**.
+
+> 🌐 **Aplicación Web desplegada en Firebase Hosting (Multi-site):**  
+> **[https://mtg-pablo-casado.web.app](https://mtg-pablo-casado.web.app)** *(configurada con sitio dedicado `"site": "mtg-pablo-casado"` en `firebase.json` dentro del proyecto `testdb-3b42e`, sin interferir con el sitio por defecto).*
 
 ---
 
@@ -84,13 +87,14 @@ flutter analyze
 flutter test
 ```
 
-El proyecto cuenta con una suite completa de **22 pruebas unitarias automatizadas** distribuidas en 6 suites sin dependencias de emulador:
+El proyecto cuenta con una suite completa de **29 pruebas unitarias automatizadas** distribuidas en 7 suites sin dependencias de emulador:
 * `test/firestore_queries_test.dart`: Valida las consultas de Firestore (doble `where`, `orderBy` con `limit`, rango de fechas `Timestamp`, paginación con `startAfterDocument` y lógica de unión a mesas de juego MTG). *(0486 AD RA4.e · RA4.g)*.
 * `test/distance_isolate_test.dart`: Valida el cálculo trigonométrico de Haversine y la ordenación de contactos por cercanía en segundo plano. *(0490 PSP RA2.c · 0489 PMDM RA2.k)*.
 * `test/avatar_base64_test.dart`: Valida la compresión multihilo y la generación de miniaturas Base64 para carga instantánea offline. *(0490 PSP RA2.e)*.
-* `test/location_test.dart`: Valida la encapsulación tipada de `LocationResult`, conversión a `GeoPoint` y control de timeouts. *(0489 PMDM)*.
+* `test/location_test.dart`: Valida la encapsulación tipada de `LocationResult`, conversión a `GeoPoint`, control de timeouts y geocodificación Nominatim para mesas. *(0489 PMDM)*.
 * `test/google_auth_test.dart`: Valida el flujo de datos del perfil autenticado con Google y la detección del `primerLogin`. *(0489 PMDM)*.
-* `test/mtg_models_test.dart`: Valida la serialización de modelos MTG (`Perfil`, `Partida`, `Mazo`). *(0486 AD)*.
+* `test/mtg_models_test.dart`: Valida la serialización de modelos MTG (`Perfil`, `Partida` con `direccion`, `Mazo`). *(0486 AD)*.
+* `test/scryfall_ai2_test.dart`: Valida los 4 bloques de concurrencia de red con Scryfall (`Stopwatch` + `Isolate.run`, pool `K` con backoff, 100 ejecuciones sin duplicados y cola con prioridad anti-inanición). *(0490 PSP UT02 AI2)*.
 
 ---
 
@@ -125,33 +129,42 @@ lib/
 ├── views/             # 1. PANTALLAS (Capa de Presentación / UI)
 │   ├── splash_screen.dart         # Pantalla inicial con imagen por URL y evaluación de sesión
 │   ├── onboarding_screen.dart     # Carrusel de 3 pantallas deslizables temático MTG
-│   ├── login_screen.dart          # Acceso con correo y contraseña + tratamiento de errores
+│   ├── login_screen.dart          # Acceso con correo, contraseña y Google Sign-In
 │   ├── register_screen.dart       # Registro en Auth + guardado de Perfil en Firestore
-│   ├── home_view.dart             # Panel principal del usuario y accesos directos
-│   ├── edit_profile_view.dart     # Sección en Cuadrícula (GridView) de duelistas + edición MTG
-│   ├── conversaciones_view.dart   # Sección en Lista (ListView) de conversaciones / mensajes
-│   ├── chat_screen.dart           # Chat 1 a 1 en tiempo real
-│   ├── mapa_view.dart             # Mapa OpenStreetMap con marcadores de contactos y partidas MTG
-│   └── mazos_view.dart            # Biblioteca de barajas MTG (CRUD compatible con Moxfield)
+│   ├── home_view.dart             # Panel principal, edición de perfil y accesos directos
+│   ├── edit_profile_view.dart     # Directorio de Mesas MTG con las 4 consultas Firestore + Isolate
+│   ├── mapa_view.dart             # Mapa OpenStreetMap con marcadores exclusivos de mesas MTG
+│   ├── conversaciones_view.dart   # Contactos (añadidos y cerca < 25 km persistente) + chats
+│   ├── perfil_contacto_view.dart  # Ficha pública de contacto, mazos y acceso a chat 1 a 1
+│   ├── chat_screen.dart           # Chat privado 1 a 1 en tiempo real
+│   ├── chat_partida_view.dart     # Chat grupal de mesa / torneo MTG
+│   ├── mazos_view.dart            # Biblioteca de mazos Firestore en GridView.builder (con alternador a lista)
+│   ├── detalle_mazo_scryfall_view.dart # Galería visual del mazo con pool K y Scryfall
+│   └── catalogo_scryfall_view.dart     # Explorador Scryfall (Stopwatch HTTP vs Isolate.run)
 ├── fb_objects/        # 2. MODELOS DE DATOS (Capa de Dominio / DTOs con withConverter)
-│   ├── perfil.dart                # Modelo Perfil con formatos MTG, nivel y bio
-│   ├── mensaje.dart               # Modelo Mensaje con soporte para grupos
+│   ├── perfil.dart                # Modelo Perfil con presencia TTL, GPS, formatos MTG y bio
+│   ├── mensaje.dart               # Modelo Mensaje con soporte privado 1 a 1 y grupal
 │   ├── conversacion.dart          # Modelo agrupador de hilos 1 a 1 y playgroups
-│   ├── partida.dart               # Modelo Partida para mesas y torneos en Firestore
-│   └── mazo.dart                  # Modelo Mazo con parser de cartas de texto plano
-├── admins/            # 3. SERVICIOS (Capa de Acceso a Datos y Dispositivo)
-│   ├── firebase_admin.dart        # Servicio de autenticación con Google y presencia
-│   ├── storage_admin.dart         # Compresión en Isolate y subida a Firebase Storage
-│   ├── location_admin.dart       # Geolocalización GPS y cálculo Haversine
-│   ├── queries_admin.dart         # Consultas avanzadas en Firestore y sembrado MTG
+│   ├── partida.dart               # Modelo Partida (mesas/torneos con direccion y GeoPoint propio)
+│   ├── mazo.dart                  # Modelo Mazo con parser de cartas de texto plano
+│   └── carta_scryfall.dart        # Modelo CartaScryfall para la API pública de Scryfall
+├── admins/            # 3. SERVICIOS (Capa de Acceso a Datos, Red y Dispositivo)
+│   ├── firebase_admin.dart        # Servicio de autenticación con Google y perfil
+│   ├── storage_admin.dart         # Compresión en Isolate (RootIsolateToken) y Firebase Storage
+│   ├── location_admin.dart        # GPS geolocator, Nominatim e Isolate.spawn con SendPort/ReceivePort
+│   ├── queries_admin.dart         # Consultas Firestore (.withConverter), runTransaction y sembrado MTG
+│   ├── scryfall_admin.dart        # Cliente HTTP Scryfall (Isolate.run, pool K, coalescing y cola prioridad)
 │   └── device_admin.dart          # Consulta de dimensiones y plataforma (Web/Android)
 ├── data/              # 4. ESTADO COMPARTIDO (Singleton)
-│   └── data_holder.dart           # Almacén central en memoria, cachés y limpieza al cerrar sesión
+│   └── data_holder.dart           # Almacén central en memoria, presencia heartbeat y limpieza de sesión
 ├── ins_lib/           # 5. COMPONENTES REUTILIZABLES Y SISTEMA DE DISEÑO
-│   ├── bot_bars/ins_bot_bar_style1.dart # Barra de navegación inferior de 3 secciones con Badges
-│   └── theme/app_theme.dart       # Tema global (AppTheme), paleta granate/borgoña y tipografía
-├── firebase_options.dart          # Configuración multiplataforma de Firebase
-└── main.dart                      # Punto de entrada y declaración de rutas nombradas en MaterialApp
+│   ├── bot_bars/ins_bot_bar_style1.dart # Barra inferior de 5 secciones con Badges
+│   ├── widgets/miniatura_carta_scryfall.dart # Miniatura de comandante con deduplicación en vuelo
+│   ├── widgets/selector_ubicacion_mapa.dart  # Selector de ubicación en mapa/dirección para mesas
+│   ├── theme/app_theme.dart       # Tema global (AppTheme), paleta granate/borgoña y tipografía
+│   └── theme/wubrg_badge_bar.dart # Indicadores de identidad de color MTG (WUBRG)
+├── firebase_options.dart          # Configuración multiplataforma de Firebase (excluido en .gitignore)
+└── main.dart                      # Punto de entrada, ciclo de vida de presencia y rutas nombradas
 ```
 
 ### ¿Por qué está dividido así?
@@ -214,23 +227,21 @@ Todas las rutas están declaradas en la tabla `routes` de `MaterialApp` (`lib/ma
   final String? argContacto = ModalRoute.of(context)?.settings.arguments as String?;
   ```
 
-### 4.7. Barra Inferior de 4 Secciones (Lista, Cuadrícula y Mapa con Estados de Carga, Vacío y Error)
-El widget reutilizable `InsBotBarStyle1` conecta las 4 secciones principales de la experiencia de usuario:
-1. **Principal (`/home` - `HomeView`)**: Panel de bienvenida con tarjeta resumen del usuario, avatar, chip de edad, coordenadas GPS y accesos directos.
-2. **Perfiles y Descubrimiento (`/edit_profile` / `/perfiles` - `EditProfileView` — Sección en CUADRÍCULA)**:
-   * **Directorio filtrado en cuadrícula de 2 columnas**: Presenta a los contactos con los que se mantiene chat activo y el filtro geodésico de proximidad («Descubrir < 25 km»).
-   * **Badge de estado de conexión**: Cada tarjeta cuenta con un indicador visual reactivo (**🟢 En línea / ⚪ Desconectado**), sincronizado con el campo `conectado` del perfil.
-   * **Gestión de los 3 Estados en la Colección**:
-     * **Estado de carga**: Muestra un `CircularProgressIndicator` centrado con texto *"Cargando perfiles..."*.
-     * **Estado de error**: Muestra un icono de advertencia, el detalle del error y un botón interactivo de *Reintentar*.
-     * **Estado vacío**: Muestra un aviso ilustrativo cuando el usuario aún no tiene contactos o perfiles en el radio (*"Sin conversaciones iniciadas"*), con un botón directo para ir a la sección de Mensajes.
-   * **Edición interactiva**: Incluye un panel modal (`showModalBottomSheet`) con formulario completo (nombre, edad en dropdown, avatar con preview y conmutador de onboarding) persistido en Firestore mediante `.withConverter<Perfil>`.
+### 4.7. Barra Inferior de 5 Secciones (Lista, Cuadrícula sobre Firestore y Mapa con Estados de Carga, Vacío y Error)
+El widget reutilizable `InsBotBarStyle1` conecta las 5 secciones principales de la aplicación:
+1. **Principal (`/home` - `HomeView`)**: Panel de bienvenida con tarjeta resumen del usuario, edición de perfil (nombre, edad, avatar comprimido en Isolate, ubicación GPS, formatos MTG y conmutador de onboarding), y accesos directos.
+2. **Mesas MTG (`/edit_profile` - `EditProfileView` — Sección en LISTA con Consultas Firestore)**:
+   * Directorio de partidas y torneos MTG conectado a las **4 consultas avanzadas de `QueriesAdmin`** (`Commander Abiertas`, `Próximas Top 5`, `Esta Semana`, `Catálogo Paginado`) más el filtro geodésico `Cerca de mí` en `Isolate.spawn`.
+   * Permite convocar nuevas mesas eligiendo ubicación independiente (por mapa interactivo `'/seleccionar_ubicacion'` o dirección con Nominatim), unirse mediante `runTransaction` y abrir el chat grupal de mesa (`'/chat_partida'`).
 3. **Mapa Interactivo y Proximidad (`/mapa` - `MapaView` — Bloque 6)**:
-   * Integración con `flutter_map` y OpenStreetMap para ubicar al usuario y a sus contactos con chat activo sobre la cartografía.
-   * Panel modal inferior con la lista «Cerca de mí» calculada y ordenada en un **Isolate secundario** (`compute`).
-4. **Mensajes (`/conversaciones` - `ConversacionesView` — Sección en LISTA)**:
-   * Utiliza `ListView.builder` alimentado en tiempo real desde la colección `Mensajes` de Firestore.
-   * Gestiona explícitamente el **estado de carga**, **estado de error** (con botón de reintento) y **estado vacío** (*"No tienes conversaciones activas"*).
+   * Integración con `flutter_map` y OpenStreetMap mostrando exclusivamente las mesas/torneos activos (`Partida.posicion`), preservando la privacidad de los perfiles.
+   * Pestaña «Cerca de mí» ordenada mediante **Isolate secundario (`Isolate.spawn` + `SendPort`/`ReceivePort`)** con barra de progreso porcentual real.
+4. **Contactos (`/conversaciones` - `ConversacionesView` — Sección en LISTA en tiempo real)**:
+   * Utiliza `ListView.builder` alimentado en tiempo real desde Firestore con dos filtros persistentes en `SharedPreferences`: **«Contactos añadidos»** y **«Gente cerca de mí (< 25 km)»**, además de badges de presencia (`estaEnLinea` con TTL) y mensajes no leídos.
+   * Gestiona explícitamente el **estado de carga**, **estado de error** (con botón de reintento) y **estado vacío**.
+5. **Mazos (`/mazos` - `MazosView` — Sección en CUADRÍCULA `GridView.builder` sobre colección Firestore)**:
+   * Muestra los documentos de la colección `Mazos` de Cloud Firestore en una **cuadrícula adaptativa (`GridView.builder`)** con la miniatura del comandante/carta representativa, formato, conteo de cartas e identidad WUBRG, e incluye un botón en la barra superior para alternar entre cuadrícula y lista (persistido en `SharedPreferences`).
+   * Gestiona explícitamente los estados de **carga, vacío y error** con reintento, y permite CRUD completo (con confirmación de borrado) además de abrir el detalle con Scryfall (`'/mazo_scryfall'`).
 
 ---
 
@@ -263,6 +274,9 @@ Se ha probado exhaustivamente la aplicación de extremo a extremo tanto en **Dis
 | **13. Mensajería en Tiempo Real (Fase 1a / 1b)** | Lista de conversaciones y chat individual bidireccional. | Sincronización instantánea con `snapshots()`, formato de hora y confirmación de lectura. | ✅ Correcto en ambas plataformas. | En Web la URL de la barra de direcciones del navegador cambia reflejando la ruta nombrada (`/#/chat`). |
 | **14. Borrado Seguro con Confirmación (Bloque 3)** | Pulsación prolongada (*long press*) sobre mensaje propio y borrado `delete()`. | Mostrar `AlertDialog` de confirmación destructiva; eliminar en Firestore si se confirma. | ✅ Correcto. Blindado por `firestore.rules`. | En Android se activa por pulsación táctil prolongada; en Web responde a clic sostenido del ratón. |
 | **15. Cierre de Sesión y `dispose()`** | Cerrar sesión en `/home` y cambiar entre pantallas. | Cancelar listeners en `dispose()`, cancelar el `StreamSubscription` de Firestore y volver a `/login`. | ✅ Correcto. Sin errores de `setState() called after dispose()` ni fugas de memoria. | Comportamiento idéntico del ciclo de vida en ambas plataformas. |
+| **16. Permiso de cámara / galería denegado** | Intentar cambiar la foto de perfil en `HomeView` denegando el permiso nativo de cámara o galería. | No bloquear ni cerrar la app; mostrar aviso claro en `SnackBar` y conservar el avatar previo sin corrupción. | ✅ Correcto. Excepción controlada en `HomeView` sin pantalla rota. | En Android muestra el diálogo nativo de permisos (y guía a Ajustes si se deniega permanentemente); en Web depende del permiso de cámara/selector de archivos del navegador. |
+| **17. Permiso de ubicación denegado / GPS apagado** | Pulsar «Obtener ubicación actual» en `HomeView` tras denegar el permiso o desactivar el GPS. | Devolver `LocationResultStatus.permissionDenied` / `permissionDeniedForever` / `serviceDisabled` con mensaje claro sin congelar la UI. | ✅ Correcto. Se informa al usuario y puede seguir usando el mapa o fijar dirección manual en Mesas MTG. | En Android gestiona permisos del sistema (`ACCESS_FINE_LOCATION`) y abre Ajustes; en Web usa el permiso de geolocalización HTML5 del navegador. |
+| **18. Uso sin conexión (Modo avión / Offline)** | Activar modo avión o desconectar red al abrir Mesas MTG, Mazos, Contactos, Mapa y Catálogo Scryfall. | Mostrar estados de error controlados con botón *Reintentar*, mantener renderizado instantáneo de `avatarBase64` en caché y aplicar backoff en Scryfall. | ✅ Correcto. Cero pantallas en blanco y recuperación automática al volver la red. | En Android Cloud Firestore mantiene caché persistente local en SQLite; en Web la persistencia offline depende de la sesión activa en memoria. |
 
 ---
 
@@ -620,13 +634,6 @@ Para asegurar que la corrección de las consultas sea verificable inmediatamente
 
 ---
 
-### 11.2. Consultas Avanzadas y Experiencia de Usuario («Comunidad» y «Descubrir»)
-
-En lugar de crear pantallas artificiales o desconectadas del producto, la aplicación integra las consultas avanzadas y los filtros de Firestore de forma funcional y adaptada a la privacidad del usuario:
-
-#### 1. En la Pestaña de Directorio («Comunidad» - `EditProfileView`): Filtros Dinámicos
-El directorio de usuarios de la aplicación ofrece una experiencia limpia y enfocada mediante dos vistas principales:
-
 ### 11.2. Consultas Avanzadas y Matchmaking de Mesas MTG («Mesas MTG» - `EditProfileView`)
 
 En lugar de crear pantallas artificiales o desconectadas del producto, la aplicación integra las consultas avanzadas y los filtros de Firestore de forma funcional para resolver un problema de negocio real: **el matchmaking de jugadores y mesas de Magic: The Gathering en tiendas y clubes locales**.
@@ -740,12 +747,39 @@ service cloud.firestore {
     // Colección: Partidas
     match /Partidas/{partidaId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
-      allow update: if isAuthenticated();
+      allow create: if isAuthenticated() && (
+        request.resource.data.creadorUID == request.auth.uid ||
+        partidaId.matches('partida_mock_.*')
+      );
+      allow update: if isAuthenticated() && (
+        resource.data.creadorUID == request.auth.uid ||
+        partidaId.matches('partida_mock_.*') ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jugadoresUIDs', 'estado'])
+      );
       allow delete: if isAuthenticated() && (
         resource.data.creadorUID == request.auth.uid ||
-        resource.data.creadorUID == request.auth.token.email ||
         partidaId.matches('partida_mock_.*')
+      );
+    }
+
+    // Colección: Mazos
+    match /Mazos/{mazoId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        request.resource.data.propietarioUID == request.auth.uid;
+      allow update, delete: if isAuthenticated() &&
+        resource.data.propietarioUID == request.auth.uid;
+    }
+
+    // Colección: Conversaciones
+    match /Conversaciones/{conversacionId} {
+      allow read, update: if isAuthenticated() && (
+        resource.data.creadorUID == request.auth.uid ||
+        (resource.data.participantesUIDs != null && request.auth.uid in resource.data.participantesUIDs)
+      );
+      allow create: if isAuthenticated() && (
+        request.resource.data.creadorUID == request.auth.uid ||
+        (request.resource.data.participantesUIDs != null && request.auth.uid in request.resource.data.participantesUIDs)
       );
     }
   }
@@ -754,18 +788,22 @@ service cloud.firestore {
 
 ---
 
-## 🧪 13. Suite de Pruebas Unitarias Automatizadas (22 Tests en Verde)
+## 🧪 13. Suite de Pruebas Unitarias Automatizadas (29 Tests en Verde)
 
-El proyecto incluye una batería exhaustiva de **22 pruebas unitarias automatizadas** ejecutables mediante `flutter test`, cubriendo la lógica matemática, compresión en Isolate, consultas de base de datos, matchmaking y modelos de Magic: The Gathering (MTG):
+El proyecto incluye una batería exhaustiva de **29 pruebas unitarias automatizadas** ejecutables mediante `flutter test`, cubriendo la lógica matemática, compresión en Isolate, consultas de base de datos, geocodificación, modelos MTG y concurrencia de red con Scryfall:
 
 ```bash
 flutter test
-# 00:03 +22: All tests passed!
+# +29: All tests passed!
 ```
 
-| Archivo de Test | Pruebas Unitarias Ejecutadas | Aspecto Evaluado |
+| Archivo de Test | Pruebas Unitarias | Aspecto Evaluado |
 | :--- | :--- | :--- |
-| **`test/distance_haversine_test.dart`** | 4 tests | Precisión trigonométrica del algoritmo Haversine, cálculo de distancias reales en el Corredor del Henares (Madrid, Alcalá, Guadalajara), simetría ($d(A,B) = d(B,A)$) e identidad de punto cero ($d(A,A) = 0$). |
-| **`test/avatar_base64_test.dart`** | 5 tests | Pipeline de compresión de avatares a menos de 300 KB, generación determinista de Base64, decodificación de cabeceras de imagen, procesamiento en Isolate y tolerancia a fallos. |
-| **`test/firestore_queries_test.dart`** | 10 tests | Las 4 consultas obligatorias de Acceso a Datos (AD RA4.e · RA4.g): `where` con doble condición (`conectado` y `edad`), `orderBy` con `limit`, rango cronológico sobre `fechaRegistro`, paginación determinista con `startAfterDocument`, consultas sobre `Partidas` (índice compuesto `estado` y `formato`, `orderBy(fechaHora)`, DTO paginado) y lógica de unión a mesas de juego. |
-| **`test/mtg_models_test.dart`** | 3 tests | Serialización y deserialización de campos MTG en `Perfil` (`formatosPreferidos`, `nivelJuego`, `biografiaMTG`), cálculo de plazas libres y estado lleno en `Partida`, y parser de listas de cartas en texto plano compatible con Moxfield/MTGGoldfish en `Mazo`. |
+| **`test/avatar_base64_test.dart`** | 1 test | Serialización y deserialización de miniatura `avatarBase64` en `Perfil`. |
+| **`test/distance_isolate_test.dart`** | 2 tests | Precisión trigonométrica de Haversine (Madrid–Barcelona ~505 km) y ordenación ascendente por proximidad. |
+| **`test/firestore_queries_test.dart`** | 10 tests | Las 4 consultas de `QueriesAdmin` (`where` doble, `orderBy + limit`, rango `Timestamp`, paginación con `startAfterDocument`), DTOs y lógica de unión a mesas. |
+| **`test/google_auth_test.dart`** | 3 tests | Mapeo de `Perfil` desde Google Auth, manejo de `photoURL` nulo y compatibilidad `Mensaje` email/UID. |
+| **`test/location_test.dart`** | 3 tests | Serialización de `GeoPoint`/`Timestamp` en `Perfil` y geocodificación directa/inversa con Nominatim para mesas MTG. |
+| **`test/mtg_models_test.dart`** | 3 tests | Serialización MTG de `Perfil`, plazas y `direccion` en `Partida`, y conteo de cartas en `Mazo`. |
+| **`test/widget_test.dart`** | 1 test | Verificación básica de widgets de la aplicación. |
+| **`test/scryfall_ai2_test.dart`** | 6 tests | AI2 UT02: `Stopwatch` HTTP vs `Isolate.run` + cierre limpio, pool `K` con backoff `503`, 100 ejecuciones antes vs después (0 duplicados) y cola con prioridad anti-inanición. |
